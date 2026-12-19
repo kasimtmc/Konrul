@@ -299,6 +299,34 @@ inline std::string appVersion() { return AIRLINK_SHOWN_VERSION; }  // (Google Pl
 inline std::string appVersion() { return AIRLINK_VERSION; }
 #endif
 
+// What's new in this release: the dialog that opens once after an update (App::whatsNewPending,
+// ui.cpp's WhatsNewDialog). Write the release's few lines here as VERSION changes (Turkish, with
+// their English in i18n.cpp); for any other VERSION there are none and the dialog doesn't open.
+// The full notes: docs/releases/v<VERSION>.md, the GitHub release.
+struct WhatsNewItem {
+    std::string title;
+    std::string text;
+};
+inline constexpr const char* kWhatsNewVersion = "0.5.6";
+inline std::vector<WhatsNewItem> whatsNewItems() {
+    const char* force = std::getenv("AIRLINK_WHATS_NEW");
+    if (std::string(AIRLINK_VERSION) != kWhatsNewVersion && !(force && std::string(force) == "1")) return {};
+    std::vector<WhatsNewItem> items = {
+        {tr("AirLink artık Konrul"),
+         tr("Uygulamanın adı değişti; eşleştirmeleriniz, ayarlarınız ve klasörleriniz olduğu gibi duruyor. Konrul, Anka olarak da bilinen, Türk mitolojisinde kahramanı en uzak yerlere taşıyan dev kuştur.")},
+        {"Google Drive",
+         tr("Yeni Google Drive hesapları yeniden bağlanabiliyor; girişten sonra tarayıcıda açılan sayfa da uygulamanın dilinde.")},
+    };
+#if defined(__linux__) && !defined(__ANDROID__)
+    items.push_back({"Linux",
+                     tr("AppImage, .deb ve tar.gz paketleri daha eski dağıtımlarda da (Ubuntu 22.04 ve sonrası) çalışıyor; AppImage, AppImageUpdate gibi araçlarla güncellenebiliyor.")});
+#endif
+    return items;
+}
+inline void openReleaseNotes() {
+    airlink::platform::openUrl(std::string("https://github.com/kasimtmc/AirLink/releases/tag/v") + AIRLINK_VERSION);
+}
+
 inline void requestBatteryExemption() { airlink::platform::requestBatteryExemption(); }
 inline bool launchedAtLogin() { return airlink::platform::launchedAtLogin(); }
 inline void openBackgroundAutostartSettings() { airlink::platform::openBackgroundAutostartSettings(); }

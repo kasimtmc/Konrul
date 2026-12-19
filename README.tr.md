@@ -38,7 +38,7 @@
 
 ## Adı
 
-Konrul, Türk mitolojisinin dev kuşudur; Türk masallarında Zümrüdüanka diye de bilinir (Fars anlatılarındaki Simurg). Hayat ağacının tepesinde yuva yapar ve eski masallarda kahramanı yeraltı dünyasından alıp yeryüzüne geri taşır; kimsenin aşamadığı uzaklıkları aşar. Bu uygulama da dosyalarınızı, ekranınızı, aramalarınızı ve mesajlarınızı cihazlarınız arasında taşıdığı için adını bu kuştan aldı. Aralık 2026'ya kadar adı AirLink'ti; içinde "airlink" geçen paket adları, klasörler ve bağlantılar olduğu gibi kalıyor.
+Konrul, Türk mitolojisinin dev kuşudur; Türk masallarında Anka diye de bilinir. Hayat ağacının tepesinde yuva yapar ve eski masallarda kahramanı yeraltı dünyasından alıp yeryüzüne geri taşır; kimsenin aşamadığı uzaklıkları aşar. Bu uygulama da dosyalarınızı, ekranınızı, aramalarınızı ve mesajlarınızı cihazlarınız arasında taşıdığı için adını bu kuştan aldı. Aralık 2026'ya kadar adı AirLink'ti; içinde "airlink" geçen paket adları, klasörler ve bağlantılar olduğu gibi kalıyor.
 
 ## Özellikler
 

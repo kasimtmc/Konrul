@@ -576,7 +576,37 @@ struct App::Impl {
     bool proximityArmed = false;  // a phone was here since the lock (or since it was turned on)
     int64_t phoneGoneAt = 0;
     MutableState<bool> passwordPending = mutableStateOf(false);
+    MutableState<bool> whatsNew = mutableStateOf(false);
     std::string pendingPassword;  // waiting for the user's yes (password privacy)
+    // The VERSION this device last ran (seen-version): a newer one now opens What's new once. No
+    // record yet: an update from before 0.5.6 if a device was ever paired, else a fresh install,
+    // which only records this one. AIRLINK_WHATS_NEW=1 opens it anyway (to check its text).
+    void loadWhatsNew() {
+        auto path = settingPath("seen-version");
+        if (path.empty()) return;
+        auto parts = [](const std::string& v) {
+            std::vector<long> out;
+            for (size_t i = 0; i <= v.size();) {
+                size_t dot = v.find('.', i);
+                if (dot == std::string::npos) dot = v.size();
+                out.push_back(std::strtol(v.substr(i, dot - i).c_str(), nullptr, 10));
+                i = dot + 1;
+            }
+            return out;
+        };
+        std::string seen;
+        if (std::ifstream in(path); in) in >> seen;
+        const char* force = std::getenv("AIRLINK_WHATS_NEW");
+        if (force && std::string(force) == "1") {
+            whatsNew.set(true);
+        } else if (seen.empty()) {
+            std::error_code ec;
+            if (std::filesystem::exists(settingPath("trusted_peers.json"), ec)) whatsNew.set(true);
+            else std::ofstream(path) << AIRLINK_VERSION;
+        } else if (parts(seen) < parts(AIRLINK_VERSION)) {
+            whatsNew.set(true);
+        }
+    }
     std::string settingPath(const char* name) const {
         auto dir = me.peek().dataDir;
         return dir.empty() ? std::string() : dir + "/" + name;
@@ -665,6 +695,7 @@ struct App::Impl {
                           .downloadDir = info["download_dir"].str(),
                           .dataDir = info["data_dir"].str()});
         loadLanguageSetting(settingPath("language"));
+        loadWhatsNew();
         loadFileHistory();
         loadAliases();
         loadDeviceSettings();
@@ -4924,6 +4955,11 @@ void App::setPasswordPrivacy(bool on) const {
     if (auto path = impl_->settingPath("password-privacy"); !path.empty()) std::ofstream(path) << (on ? 1 : 0);
 }
 bool App::passwordPending() const { return impl_->passwordPending.get(); }
+bool App::whatsNewPending() const { return impl_->whatsNew.get(); }
+void App::dismissWhatsNew() const {
+    impl_->whatsNew.set(false);
+    if (auto path = impl_->settingPath("seen-version"); !path.empty()) std::ofstream(path) << AIRLINK_VERSION;
+}
 void App::answerPasswordSend(bool send) const {
     auto& s = *impl_;
     if (!s.passwordPending.peek()) return;  // (answered already: the dialog or the notification)

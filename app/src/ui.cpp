@@ -355,12 +355,42 @@ fun Home() {
             dismissButton = { TextButton(onClick = { app.answerPasswordSend(false) }) { Text(tr("Gönderme")) } },
         )
     }
+    // (read here, as the password's question is: set as AirLink starts, after Home's first frame)
+    if (app.whatsNewPending() && app.ready()) WhatsNewDialog(app)
     IncomingPrompt(app)
     RemoteRequestDialog(app)
     OutgoingPairingDialog(app)
     ShareDialog(app)
     IncomingCallDialog(app)
     DesktopRequestDialog(app)
+}
+
+// What's new: once after an update (Home shows it while App::whatsNewPending), with this
+// release's lines (ui_common.hpp's whatsNewItems).
+@Kompozable
+fun WhatsNewDialog(app: App) {
+    val items = whatsNewItems()
+    if (items.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { app.dismissWhatsNew() },
+            icon = { Icon(AppIcons.Article, contentDescription = null) },
+            title = { Text(trf("Konrul {} ile gelenler", appVersion())) },
+            text = {
+                Column(modifier = Modifier.heightIn(0.dp, 460.dp).verticalScroll(rememberScrollState()),
+                       verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (item in items) {
+                        Column {
+                            Text(item.title, style = MaterialTheme.typography.titleSmall)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { app.dismissWhatsNew() }) { Text(tr("Kapat")) } },
+            dismissButton = { TextButton(onClick = { openReleaseNotes() }) { Text(tr("Tüm sürüm notları")) } },
+        )
+    }
 }
 
 @Kompozable

@@ -521,6 +521,10 @@ public:
     bool passwordPending() const;            // a copied password waits for that yes
     void answerPasswordSend(bool send) const;
     void dropPasswords() const;              // the history's passwords (the panel closed)
+    // What's new: true once after an update to a newer VERSION, until dismissed (ui.cpp's
+    // WhatsNewDialog, with ui_common.hpp's whatsNewItems). Not after a fresh install.
+    bool whatsNewPending() const;
+    void dismissWhatsNew() const;
     void copiedClipboardItem(int64_t id) const;  // copied again from the list: a password then goes
     void setTrusted(const std::string& peerId, bool on) const;
     void removeClipboardItem(int64_t id) const;

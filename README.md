@@ -43,7 +43,7 @@
 
 ## The name
 
-Konrul is the giant bird of Turkic mythology, the one Turkish tales also call Zümrüdüanka (the Simurgh of Persian stories). It nests at the top of the tree of life, and in the old tales it carries the hero out of the underworld back to the world above, across distances no one else can cross. This app carries your files, screen, calls and messages between your devices, so it took the bird's name. Until December 2026 it was called AirLink; the package names, folders and links with "airlink" in them stay as they were.
+Konrul is the giant bird of Turkic mythology, the one Turkish tales also call Anka. It nests at the top of the tree of life, and in the old tales it carries the hero out of the underworld back to the world above, across distances no one else can cross. This app carries your files, screen, calls and messages between your devices, so it took the bird's name. Until December 2026 it was called AirLink; the package names, folders and links with "airlink" in them stay as they were.
 
 ## Features
 
