@@ -130,7 +130,7 @@ def page(lang):
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
-<script>if (location.hostname.endsWith('github.io')) location.replace('https://plyground.org/airlink' + location.pathname.replace(/^\\/AirLink/i, '') + location.search + location.hash);</script>
+<script>if (location.hostname.endsWith('github.io')) location.replace('https://plyground.org/airlink' + location.pathname.replace(/^\\/(AirLink|Konrul)/i, '') + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} · Konrul</title>
 <link rel="icon" href="{up}airlink.svg">

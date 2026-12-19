@@ -1,4 +1,4 @@
-# AirLink's website: writes site/index.html and site/tr/index.html.
+# Konrul's website: writes site/index.html and site/tr/index.html.
 # python3 -I scripts/site/gen.py site
 import html, sys
 root = sys.argv[1]
@@ -162,7 +162,7 @@ def page(l):
 <html lang="{t["lang"]}">
 <head>
 <meta charset="utf-8">
-<script>if (location.hostname.endsWith('github.io')) location.replace('https://plyground.org/airlink' + location.pathname.replace(/^\\/AirLink/i, '') + location.search + location.hash);</script>
+<script>if (location.hostname.endsWith('github.io')) location.replace('https://plyground.org/airlink' + location.pathname.replace(/^\\/(AirLink|Konrul)/i, '') + location.search + location.hash);</script>
 {verify}<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(t["title"])}</title>
 <meta name="description" content="{E(t["desc"])}">
@@ -173,7 +173,7 @@ def page(l):
 <body class="home">
 <header>
   <img src="{b}airlink.svg" alt="">
-  <a href="./">AirLink</a>
+  <a href="./">Konrul</a>
   <nav>{nav}{t["langs"]}</nav>
 </header>
 <main>
