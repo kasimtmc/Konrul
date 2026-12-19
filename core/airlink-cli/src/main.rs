@@ -19,7 +19,7 @@ mod clipboard;
 #[command(
     name = "airlink",
     version,
-    about = "AirLink: share files and clipboard between your devices"
+    about = "Konrul: share files and clipboard between your devices"
 )]
 struct Cli {
     /// Directory for identity and paired devices (default: per-user data dir).
@@ -327,7 +327,7 @@ async fn run(cfg: NodeConfig, clipboard_sync: bool, json: bool) -> Result<()> {
     let node = Node::start(cfg).await?;
     let info = node.info().clone();
     println!(
-        "AirLink is running as \"{}\" ({})",
+        "Konrul is running as \"{}\" ({})",
         info.name,
         short_id(&info.id)
     );

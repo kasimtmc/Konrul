@@ -1,6 +1,6 @@
-# AirLink Protokolü (v1)
+# Konrul Protokolü (v1)
 
-Bu belge, AirLink cihazlarının birbirini nasıl bulduğunu, nasıl eşleştiğini ve nasıl veri alışverişi yaptığını tanımlar.
+Bu belge, Konrul cihazlarının birbirini nasıl bulduğunu, nasıl eşleştiğini ve nasıl veri alışverişi yaptığını tanımlar.
 
 ## 1. Kimlik
 
@@ -129,7 +129,7 @@ Yalnızca eşleşmiş cihazlar arasında gider. Tanımlı türler:
 | `call.ringing` | telefon → PC | `{ number, name }` |
 | `call.state` | telefon → PC | `{ state }`: `offhook` (yanıtlandı/aranıyor) veya `idle` (bitti) |
 | `call.status_request` | PC → telefon | `{}` → `call.status` |
-| `call.status` | telefon → PC | `{ full_control, state, held, can_hold, muted, route, routes, number?, name?, since?, volume, volume_max }`; `state`: `ringing`, `dialing`, `active`, `held`, `ended`, `other`. `full_control` yalnızca AirLink varsayılan arama uygulamasıyken (`InCallService`) `true` olur |
+| `call.status` | telefon → PC | `{ full_control, state, held, can_hold, muted, route, routes, number?, name?, since?, volume, volume_max }`; `state`: `ringing`, `dialing`, `active`, `held`, `ended`, `other`. `full_control` yalnızca Konrul varsayılan arama uygulamasıyken (`InCallService`) `true` olur |
 | `call.answer` / `call.reject` | PC → telefon | `{}` |
 | `call.hangup` | PC → telefon | `{}` |
 | `call.hold` / `call.mute` | PC → telefon | `{ on }` (bekletme yalnızca tam denetimde) |
@@ -156,7 +156,7 @@ Yalnızca eşleşmiş cihazlar arasında gider. Tanımlı türler:
 | `apps.open` | PC → telefon | `{ session, component, width, height, dpi, fps, quality, codec? }` (gelişmiş mod) |
 | `apps.close` | PC → telefon | `{ session }` |
 | `apps.input` | PC → telefon | `{ session, cmd, … }`; `cmd`: `touch { action: down/move/up, x, y }`, `scroll { x, y, h, v }`, `key { code, meta }` (Android tuş kodu), `text { text }`. Klavye haritasının yazamadığı metin telefon panosundan yapıştırılır |
-| `sms.mark_read` | PC → telefon | `{ thread_id, address, name }`: konuşma okundu olur, SMS uygulamasının bildirimi kalkar → `sms.marked { thread_id, ok }`. Android yalnızca varsayılan SMS uygulamasına yazdırır; gelişmiş mod AirLink'e bir kez `appops set … WRITE_SMS allow` verir |
+| `sms.mark_read` | PC → telefon | `{ thread_id, address, name }`: konuşma okundu olur, SMS uygulamasının bildirimi kalkar → `sms.marked { thread_id, ok }`. Android yalnızca varsayılan SMS uygulamasına yazdırır; gelişmiş mod Konrul'a bir kez `appops set … WRITE_SMS allow` verir |
 | `sms.part_request` | PC → telefon | `{ part, full? }` → `sms.part { part, full, jpeg? }`: bir MMS resmi (küçük: 360 px, `full`: 1600 px, base64 JPEG). `sms.messages`'taki MMS'lerde `pictures: [{ part, mime }]` |
 | `files.list` | PC → telefon | `{ path }` ("" depolamanın kökü) → `files.listing { path, root, entries: [{ name, dir, size, mtime }], error? }`; yalnızca paylaşılan depolama. `error`: `no_permission` (tüm dosyalara erişim yok), `not_found` |
 | `files.thumb_request` | PC → telefon | `{ path }` → `files.thumb { path, jpeg? }` (256 px) |

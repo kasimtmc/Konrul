@@ -147,7 +147,7 @@ bool Updates::handle(const json::Value& e) const {
             else s.fail(e["error"].str());
         } else if (v.isNull()) {
             s.set([](UpdateInfo& u) { u.status = "uptodate"; });
-            if (!s.silent) s.notice(trf("AirLink güncel ({})", AIRLINK_VERSION));
+            if (!s.silent) s.notice(trf("Konrul güncel ({})", AIRLINK_VERSION));
         } else {
             s.assets.clear();
             s.sums.clear();
@@ -165,7 +165,7 @@ bool Updates::handle(const json::Value& e) const {
             });
             if (s.announced != version) {
                 s.announced = version;
-                s.notice(trf("AirLink {} çıktı: Ayarlar'dan güncelleyebilirsiniz", version));
+                s.notice(trf("Konrul {} çıktı: Ayarlar'dan güncelleyebilirsiniz", version));
                 platform::notifyUpdate(version);
             }
         }

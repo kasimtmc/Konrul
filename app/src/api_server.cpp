@@ -496,7 +496,7 @@ bool readChunk(const Stream& s, int64_t offset, int64_t length, std::vector<uint
     std::string line = "{\"id\":\"s" + std::to_string(streamAsks++) + "\",\"method\":\"files.read\",\"params\":{\"device\":" +
                        json::quote(s.device) + ",\"path\":" + json::quote(s.path) + ",\"offset\":" + std::to_string(offset) +
                        ",\"length\":" + std::to_string(length) + "}}";
-    static const ApiApp self{.id = "airlink", .name = "AirLink", .plyground = true};
+    static const ApiApp self{.id = "airlink", .name = "Konrul", .plyground = true};
     json::Value answer = json::Value::parse(apiCall(self, kStreamCaller, line, 30000));
     if (!answer["error"].isNull()) return false;
     out = unbase64(answer["result"]["data"].str());

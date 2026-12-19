@@ -133,11 +133,11 @@ inline Updates updatesState() { return Updates::get(); }
 // The update card's line: what is going on.
 inline std::string updateLine(const UpdateInfo& u) {
     if (u.status == "checking") return tr("Denetleniyor…");
-    if (u.status == "uptodate") return tr("AirLink güncel");
-    if (u.status == "available") return trf("AirLink {} çıktı", u.version);
+    if (u.status == "uptodate") return tr("Konrul güncel");
+    if (u.status == "available") return trf("Konrul {} çıktı", u.version);
     if (u.status == "downloading")
         return u.total > 0 ? trf("İndiriliyor · {} / {}", humanSize(u.done), humanSize(u.total)) : tr("İndiriliyor…");
-    if (u.status == "installing") return tr("Kuruluyor… AirLink yeniden başlayacak");
+    if (u.status == "installing") return tr("Kuruluyor… Konrul yeniden başlayacak");
     if (u.status == "error") return u.error;
     return {};
 }

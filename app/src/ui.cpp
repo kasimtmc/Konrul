@@ -69,9 +69,9 @@ fun AirLinkTray(app: App) {
     }
     val shown = if (flash) TrayIconStatus.Received else status
     val icon = remember(shown) { statusTrayIcon(shown) }
-    val tip = if (paused) tr("AirLink · paylaşım duraklatıldı") else if (status == TrayIconStatus.Error) tr("AirLink · işlem hatası")
-              else if (status == TrayIconStatus.Starting) tr("AirLink · başlatılıyor")
-              else if (online.isEmpty()) tr("AirLink · bağlı cihaz yok") else trf("AirLink · {} cihaz bağlı", online.size)
+    val tip = if (paused) tr("Konrul · paylaşım duraklatıldı") else if (status == TrayIconStatus.Error) tr("Konrul · işlem hatası")
+              else if (status == TrayIconStatus.Starting) tr("Konrul · başlatılıyor")
+              else if (online.isEmpty()) tr("Konrul · bağlı cihaz yok") else trf("Konrul · {} cihaz bağlı", online.size)
     // The panel widget (Plasma) colors its icon as this one.
     val statusName = when (status) {
         TrayIconStatus.Connected -> "connected"
@@ -96,7 +96,7 @@ fun AirLinkTray(app: App) {
         }
     }
     Tray(icon = icon, tooltip = tip, onAction = { at -> togglePanel(at) }, state = trayState) {
-        Item(tr("AirLink'i aç"), onClick = { setAppWindowVisible(true) })
+        Item(tr("Konrul'u aç"), onClick = { setAppWindowVisible(true) })
         val paired = app.pairedPeers()
         if (paired.isNotEmpty()) {
             Separator()
@@ -128,7 +128,7 @@ fun AirLinkTray(app: App) {
         Window(onCloseRequest = {
                    panel = null
                    panelClosedAt = nowMs()
-               }, popup = open!!, transparent = true, title = "AirLink", state = rememberWindowState(size = DpSize(380.dp, 600.dp))) {
+               }, popup = open!!, transparent = true, title = "Konrul", state = rememberWindowState(size = DpSize(380.dp, 600.dp))) {
             // Rounded: the window is see-through outside this surface (opaque and square where the
             // platform can't have it).
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
@@ -156,7 +156,7 @@ static std::string tabTitle(int tab) {
         case TAB_TRANSFERS: return tr("Aktarımlar");
         case TAB_PHONE_FILES: return tr("Dosyalar");
         case TAB_GALLERY: return tr("Galeri");
-        default: return "AirLink";
+        default: return "Konrul";
     }
 }
 
@@ -430,7 +430,7 @@ kompoz::Application kompoz::createApplication(int argc, char** argv) {
     // On a computer, closing the window keeps AirLink running in the tray (where there is one).
     // Wide enough for the side rail and a two-pane view, tall enough for the rail's items (Kompoz's
     // default is phone-sized).
-    return {.title = "AirLink", .width = 1140, .height = 886, .content = [] { AirLinkApp(); }, .onCloseRequest = [] {
+    return {.title = "Konrul", .width = 1140, .height = 886, .content = [] { AirLinkApp(); }, .onCloseRequest = [] {
                 App::get().dropPasswords();  // (the window closes: the clipboard history's passwords go)
                 if (kompoz::isTraySupported()) kompoz::setAppWindowVisible(false);
                 else kompoz::exitApplication();

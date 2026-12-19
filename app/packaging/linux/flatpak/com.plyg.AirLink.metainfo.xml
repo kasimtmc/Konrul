@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>com.plyg.AirLink</id>
-  <name>AirLink</name>
+  <name>Konrul</name>
   <summary>Seamless link between Linux, Windows and Android devices</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>LicenseRef-proprietary=https://github.com/kasimtmc/AirLink/blob/main/LICENSE</project_license>

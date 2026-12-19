@@ -16,8 +16,8 @@ for v in "${LANGUAGE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $v in ""|C|POSIX) ;; *) lang=$v; break ;; esac
 done
 case $lang in
-    tr*) title="AirLink bulunamadı" body="AirLink'i bir kez kendiniz başlatın; panel simgesi sonra onu açar." ;;
-    *) title="AirLink not found" body="Start AirLink yourself once; the panel icon opens it after that." ;;
+    tr*) title="Konrul bulunamadı" body="Konrul'u bir kez kendiniz başlatın; panel simgesi sonra onu açar." ;;
+    *) title="Konrul not found" body="Start Konrul yourself once; the panel icon opens it after that." ;;
 esac
-command -v notify-send >/dev/null 2>&1 && notify-send -a AirLink -i airlink "$title" "$body"
+command -v notify-send >/dev/null 2>&1 && notify-send -a Konrul -i airlink "$title" "$body"
 exit 1

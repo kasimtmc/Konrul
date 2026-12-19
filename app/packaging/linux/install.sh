@@ -26,8 +26,8 @@ for v in "${LANGUAGE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $v in ""|C|POSIX) ;; *) lang=$v; break ;; esac
 done
 case $lang in
-    tr*) send_label="AirLink ile gönder" paste_label="AirLink'ten yapıştır" ;;
-    *) send_label="Send with AirLink" paste_label="Paste from AirLink" ;;
+    tr*) send_label="Konrul ile gönder" paste_label="Konrul'dan yapıştır" ;;
+    *) send_label="Send with Konrul" paste_label="Paste from Konrul" ;;
 esac
 scripts=$data/nautilus/scripts
 nautilus_script="$scripts/$send_label"
@@ -40,15 +40,16 @@ refresh() {
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
-    rm -f "$desktop_file" "$service_menu" "$paste_menu" "$shortcut_file" "$scripts/Send with AirLink" "$scripts/AirLink ile gönder" \
-        "$scripts/Paste from AirLink" "$scripts/AirLink'ten yapıştır" "$icon" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/dev.airlink.AirLink.desktop"
+    rm -f "$desktop_file" "$service_menu" "$paste_menu" "$shortcut_file" "$scripts/Send with Konrul" "$scripts/Konrul ile gönder" \
+        "$scripts/Paste from Konrul" "$scripts/Konrul'dan yapıştır" \
+        "$scripts/Send with AirLink" "$scripts/AirLink ile gönder" "$scripts/Paste from AirLink" "$scripts/AirLink'ten yapıştır" "$icon" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/dev.airlink.AirLink.desktop"
     command -v kpackagetool6 >/dev/null 2>&1 && kpackagetool6 --type Plasma/Applet --remove dev.airlink.panel >/dev/null 2>&1 || true
     for action in pasteText copyFiles; do
         command -v gdbus >/dev/null 2>&1 && gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
             --method org.kde.KGlobalAccel.unregister dev.airlink.AirLink.paste.desktop $action >/dev/null 2>&1 || true
     done
     refresh
-    echo "AirLink desktop integration removed."
+    echo "Konrul desktop integration removed."
     exit 0
 fi
 
@@ -60,7 +61,7 @@ else
     bin=$here/../../build/airlink  # the source tree: app/packaging/linux and app/build
 fi
 dir=$(dirname "$bin")
-[ -d "$dir" ] && [ -x "$bin" ] || { echo "AirLink binary not found: $bin (pass its path: install.sh /path/to/airlink)" >&2; exit 1; }
+[ -d "$dir" ] && [ -x "$bin" ] || { echo "Konrul binary not found: $bin (pass its path: install.sh /path/to/airlink)" >&2; exit 1; }
 bin=$(cd "$dir" && pwd)/$(basename "$bin")
 
 mkdir -p "$(dirname "$desktop_file")" "$(dirname "$service_menu")" "$(dirname "$nautilus_script")" "$(dirname "$icon")" \
@@ -70,7 +71,7 @@ cp "$here/airlink.svg" "$icon"
 cat > "$desktop_file" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=AirLink
+Name=Konrul
 GenericName=File sharing
 GenericName[tr]=Dosya paylaşımı
 Comment=Share files and the clipboard between your devices
@@ -92,8 +93,8 @@ Actions=sendWithAirLink
 X-KDE-Priority=TopLevel
 
 [Desktop Action sendWithAirLink]
-Name=Send with AirLink
-Name[tr]=AirLink ile gönder
+Name=Send with Konrul
+Name[tr]=Konrul ile gönder
 Icon=airlink
 Exec="$bin" --send %F
 MENU
@@ -108,18 +109,18 @@ Actions=pasteFromAirLink
 X-KDE-Priority=TopLevel
 
 [Desktop Action pasteFromAirLink]
-Name=Paste from AirLink
-Name[tr]=AirLink'ten yapıştır
+Name=Paste from Konrul
+Name[tr]=Konrul'dan yapıştır
 Icon=airlink
 Exec="$bin" --paste-here %f
 MENU
 chmod +x "$paste_menu"
 
-# KDE Plasma's global shortcuts (System Settings > Shortcuts > AirLink can change it).
+# KDE Plasma's global shortcuts (System Settings > Shortcuts > Konrul can change it).
 cat > "$shortcut_file" <<SHORTCUT
 [Desktop Entry]
 Type=Application
-Name=AirLink
+Name=Konrul
 Icon=airlink
 Exec="$bin"
 NoDisplay=true
@@ -149,7 +150,7 @@ if command -v gdbus >/dev/null 2>&1; then
     for entry in "pasteText|$paste_text_label|201326678" "copyFiles|$copy_files_label|201326659"; do
         action=${entry%%|*} rest=${entry#*|}
         label=${rest%%|*} code=${rest#*|}
-        id="['dev.airlink.AirLink.paste.desktop','$action','AirLink','$label']"
+        id="['dev.airlink.AirLink.paste.desktop','$action','Konrul','$label']"
         if kga doRegister "$id"; then
             current=$(gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
                 --method org.kde.KGlobalAccel.shortcutKeys "$id" 2>/dev/null || true)
@@ -158,7 +159,8 @@ if command -v gdbus >/dev/null 2>&1; then
     done
 fi
 
-rm -f "$scripts/Send with AirLink" "$scripts/AirLink ile gönder"  # (one in the other language, from before)
+# (one in the other language, and AirLink's from before the app was called Konrul)
+rm -f "$scripts/Send with Konrul" "$scripts/Konrul ile gönder" "$scripts/Send with AirLink" "$scripts/AirLink ile gönder"
 cat > "$nautilus_script" <<SCRIPT
 #!/bin/sh
 # Nautilus gives the selection one path per line.
@@ -168,7 +170,7 @@ exec "$bin" --send \$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS
 SCRIPT
 chmod +x "$nautilus_script"
 
-rm -f "$scripts/Paste from AirLink" "$scripts/AirLink'ten yapıştır"
+rm -f "$scripts/Paste from Konrul" "$scripts/Konrul'dan yapıştır" "$scripts/Paste from AirLink" "$scripts/AirLink'ten yapıştır"
 cat > "$nautilus_paste" <<SCRIPT
 #!/bin/sh
 # A folder chosen, else the folder shown (a file:// URI).
@@ -192,11 +194,11 @@ if [ "$widget_ok" = yes ] && command -v kpackagetool6 >/dev/null 2>&1; then
         kpackagetool6 --type Plasma/Applet --install "$widget" >/dev/null
     fi
     rm -rf "$widget"
-    plasmoid_note="  Plasma: right-click the panel > Add Widgets > AirLink"
+    plasmoid_note="  Plasma: right-click the panel > Add Widgets > Konrul"
 fi
 
 refresh
-echo "AirLink desktop integration installed for $bin"
+echo "Konrul desktop integration installed for $bin"
 echo "  Dolphin: right-click a file > $send_label"
 echo "  Dolphin: right-click a folder or a folder's empty space > $paste_label"
 echo "  Files (Nautilus): right-click > Scripts > $send_label, $paste_label"

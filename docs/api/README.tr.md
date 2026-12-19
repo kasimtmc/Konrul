@@ -1,6 +1,6 @@
-# AirLink API
+# Konrul API
 
-AirLink, telefonunuzu ve bilgisayarlarınızı yerel ağda birbirine bağlar. Yerel API'si, aynı cihazdaki başka uygulamaların bu bağlantıyı kullanmasını sağlar:
+Konrul, telefonunuzu ve bilgisayarlarınızı yerel ağda birbirine bağlar. Yerel API'si, aynı cihazdaki başka uygulamaların bu bağlantıyı kullanmasını sağlar:
 - eşleşmiş cihazları listelemek;
 - onlara dosya göndermek ve aktarımları izlemek;
 - eşleşmiş bir cihazın dosyalarını, fotoğraflarını, videolarını ve müziğini gezmek;
@@ -12,7 +12,7 @@ API Linux, Windows ve Android'de aynıdır: her satırda bir nesne olmak üzere 
 
 ## Hızlı başlangıç
 
-Linux'ta, AirLink açıkken:
+Linux'ta, Konrul açıkken:
 
 ```python
 import json, os, socket
@@ -33,7 +33,7 @@ print(call(1, "hello", {"name": "Uygulamam", "scopes": ["basic"]}))
 print(call(2, "devices"))
 ```
 
-İlk `hello` isteği `"state": "asking"` yanıtını verir ve AirLink kullanıcıya sorar. Kullanıcı izin verince `devices` eşleşmiş cihazları listeler.
+İlk `hello` isteği `"state": "asking"` yanıtını verir ve Konrul kullanıcıya sorar. Kullanıcı izin verince `devices` eşleşmiş cihazları listeler.
 
 ## Bağlanma
 
@@ -43,7 +43,7 @@ print(call(2, "devices"))
 | Windows | Named pipe `\\.\pipe\airlink-api-<kullanıcı adı>` | Yalnızca kullanıcının kendi programları; başka bilgisayarlardan bağlanılamaz. |
 | Android | `ContentResolver.call(Uri.parse("content://com.plyg.airlink.api"), "request", <istek satırı>, null)` | Her çağrıda bir istek; aşağıya bakın. |
 
-Adres yalnızca AirLink çalışırken vardır. Bağlanamıyorsanız AirLink çalışmıyordur.
+Adres yalnızca Konrul çalışırken vardır. Bağlanamıyorsanız Konrul çalışmıyordur.
 
 ### Android'de
 
@@ -58,13 +58,13 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scop
 
 - Android 11 ve sonrası sağlayıcıyı uygulamanıza göstersin diye manifest'e ekleyin:
   `<queries><provider android:authorities="com.plyg.airlink.api" /></queries>`
-- `call` bir Bundle döndürür; içindeki `"response"` yanıt satırıdır. AirLink kurulu değilse `call` `IllegalArgumentException` fırlatır (bilinmeyen sağlayıcı).
+- `call` bir Bundle döndürür; içindeki `"response"` yanıt satırıdır. Konrul kurulu değilse `call` `IllegalArgumentException` fırlatır (bilinmeyen sağlayıcı).
 - Çağrı yanıt gelene kadar, en çok 25 saniye bekler. Asla UI iş parçacığında çağırmayın.
 - Olaylar kendiliğinden gelmez. Bir iş parçacığında döngüyle isteyin:
   - `{"id": …, "method": "events", "params": {"wait_ms": 20000}}` gönderin.
   - Yanıt `"result": [<olay>, …]` olur: son çağrınızdan beri gelen her şey. En az bir olay için `wait_ms` kadar bekler.
   - Uygulamanız için en çok 1000 olay saklanır.
-- AirLink'in ekranda olması gerekmez; arka plan servisi yanıtlar.
+- Konrul'un ekranda olması gerekmez; arka plan servisi yanıtlar.
 
 ## Satırlar
 
@@ -74,16 +74,16 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scop
 
 ## Erişim
 
-Bir uygulama AirLink'i kullanmadan önce AirLink kullanıcıya sorar.
+Bir uygulama Konrul'u kullanmadan önce Konrul kullanıcıya sorar.
 
 - **plyGround'un kendi uygulamaları** (Galeri, Dosya Yöneticisi, Oynatıcı) izin gerektirmez.
-  - Android'de bunlar AirLink'in anahtarıyla imzalanmış uygulamalardır.
-  - Bilgisayarda AirLink onları program adlarından tanır (`gallery`, `sergi`, `raf`, `player`; başında `plyground-` olabilir).
+  - Android'de bunlar Konrul'un anahtarıyla imzalanmış uygulamalardır.
+  - Bilgisayarda Konrul onları program adlarından tanır (`gallery`, `sergi`, `raf`, `player`; başında `plyground-` olabilir).
 - **Diğer her uygulama** API'yi ancak şu iki koşul birlikte sağlanırsa kullanabilir:
-  1. Kullanıcı **Ayarlar → Diğer uygulamalar → Diğer uygulamalar AirLink'i kullanabilsin** anahtarını açmıştır. Bu anahtar varsayılan olarak kapalıdır; kapalıyken her istek `apps_disabled` yanıtını alır.
-  2. Kullanıcı o uygulamaya izin vermiştir. Uygulama ilk kez bir şey istediğinde AirLink **İzin ver** ve **Reddet** düğmeleriyle sorar: penceresinde, tepsi panelinde ve bir bildirimde.
+  1. Kullanıcı **Ayarlar → Diğer uygulamalar → Diğer uygulamalar Konrul'u kullanabilsin** anahtarını açmıştır. Bu anahtar varsayılan olarak kapalıdır; kapalıyken her istek `apps_disabled` yanıtını alır.
+  2. Kullanıcı o uygulamaya izin vermiştir. Uygulama ilk kez bir şey istediğinde Konrul **İzin ver** ve **Reddet** düğmeleriyle sorar: penceresinde, tepsi panelinde ve bir bildirimde.
 
-AirLink uygulamaları şuna göre ayırt eder:
+Konrul uygulamaları şuna göre ayırt eder:
 
 | Platform | Uygulamayı ne tanımlar |
 |---|---|
@@ -91,7 +91,7 @@ AirLink uygulamaları şuna göre ayırt eder:
 | Windows | `.exe` dosyasının yolu |
 | Android | Paket adı |
 
-Kullanıcının yanıtı hatırlanır. Kullanıcı bir uygulamayı **Ayarlar → Diğer uygulamalar**'dan kaldırabilir; AirLink o zaman bir dahaki sefere yeniden sorar.
+Kullanıcının yanıtı hatırlanır. Kullanıcı bir uygulamayı **Ayarlar → Diğer uygulamalar**'dan kaldırabilir; Konrul o zaman bir dahaki sefere yeniden sorar.
 
 ### Kapsamlar
 
@@ -104,7 +104,7 @@ Kullanıcının yanıtı hatırlanır. Kullanıcı bir uygulamayı **Ayarlar →
 
 ### hello
 
-İşe `hello` ile başlayın. Uygulamanızın adını AirLink'in sorusunda gösterir ve istediğiniz kapsamları bildirir; böylece kullanıcıya bir kez sorulur:
+İşe `hello` ile başlayın. Uygulamanızın adını Konrul'un sorusunda gösterir ve istediğiniz kapsamları bildirir; böylece kullanıcıya bir kez sorulur:
 
 ```json
 {"id": 1, "method": "hello", "params": {"name": "Uygulamam", "scopes": ["basic", "files"]}}
@@ -121,7 +121,7 @@ Kullanıcının yanıtı hatırlanır. Kullanıcı bir uygulamayı **Ayarlar →
 | `granted` | İstenen her şeye izin var. |
 | `asking` | Kullanıcıya şu an soruluyor; yanıt verince bir `access` olayı gelir. |
 | `denied` | Kullanıcı reddetti. Kullanıcı uygulamayı Ayarlar'dan kaldırana kadar bir daha sorulmaz. |
-| `disabled` | "Diğer uygulamalar AirLink'i kullanabilsin" kapalı. |
+| `disabled` | "Diğer uygulamalar Konrul'u kullanabilsin" kapalı. |
 
 `granted` şimdiye kadar izin verilen kapsamları listeler.
 
@@ -180,12 +180,12 @@ Bunların hepsi `device` alır. Yollar, `files.list`'in verdiği gibi, o cihazı
 
 Nelere erişilebilir:
 - Bir bilgisayar yalnızca **Ayarlar → Dosyalarımı eşleşmiş cihazlarla paylaş** açıkken yanıt verir (değilse `not_shared`). O zaman ev klasörü gezilebilir.
-- Bir telefon, AirLink'in Tüm dosyalar izni varsa depolamasını paylaşır (değilse `no_permission`).
+- Bir telefon, Konrul'un Tüm dosyalar izni varsa depolamasını paylaşır (değilse `no_permission`).
 
 `files.get` üzerine notlar:
 - `dest`'te adı alınmış bir dosya " (2)", " (3)" diye adlandırılır.
 - `files.got` olayı `{transfer_id, device_id, paths}` biçimindedir.
-- Android'de AirLink'in kendi klasörü dışına yazabilmesi için Tüm dosyalar izni gerekir. İzin yoksa dosyalar AirLink'in indirme klasöründe kalır; `paths` nerede olduklarını söyler.
+- Android'de Konrul'un kendi klasörü dışına yazabilmesi için Tüm dosyalar izni gerekir. İzin yoksa dosyalar Konrul'un indirme klasöründe kalır; `paths` nerede olduklarını söyler.
 
 ### Fotoğraflar, videolar ve müzik (kapsam `files`)
 
@@ -229,13 +229,13 @@ Bir öğenin `path`'ini almak için `files.get`'e, çalmak için `files.stream`'
 `files.stream`, `http://127.0.0.1:<port>/<anahtar>/<ad>` gibi bir `url` döndürür. Bunu herhangi bir oynatıcıya sıradan bir adres gibi verin: ExoPlayer/Media3, GStreamer, FFmpeg, libVLC ya da bir web görünümünün `<audio>`/`<video>`'su.
 
 Nasıl çalışır:
-- AirLink `GET` ve `HEAD` isteklerini bayt aralıklarıyla (`Range`, `206 Partial Content`) yanıtlar; böylece ileri sarma çalışır.
+- Konrul `GET` ve `HEAD` isteklerini bayt aralıklarıyla (`Range`, `206 Partial Content`) yanıtlar; böylece ileri sarma çalışır.
 - `Content-Type` dosyanın adından belirlenir.
-- AirLink dosyayı, oynatıcı istedikçe karşı cihazdan 512 KiB'lık parçalarla ve bir parça önden okur.
+- Konrul dosyayı, oynatıcı istedikçe karşı cihazdan 512 KiB'lık parçalarla ve bir parça önden okur.
 
 Bilinmesi gerekenler:
 - Anahtar, adresin tek güvencesidir. Adresi paylaşmayın.
-- Adres AirLink çalıştığı sürece geçerlidir. AirLink yeniden başlarsa yeniden isteyin.
+- Adres Konrul çalıştığı sürece geçerlidir. Konrul yeniden başlarsa yeniden isteyin.
 - Android'de uygulamanız 127.0.0.1'e düz HTTP'ye izin vermelidir. `res/xml/network_security_config.xml` içinde:
 
   ```xml
@@ -264,15 +264,15 @@ Bilinmesi gerekenler:
 |---|---|
 | `bad_request` | Eksik ya da boş bir parametre, ya da istek olmayan bir satır. |
 | `unknown_method` | Böyle bir yöntem yok. |
-| `not_ready` | AirLink henüz açılıyor. |
-| `apps_disabled` | "Diğer uygulamalar AirLink'i kullanabilsin" kapalı. |
+| `not_ready` | Konrul henüz açılıyor. |
+| `apps_disabled` | "Diğer uygulamalar Konrul'u kullanabilsin" kapalı. |
 | `asking` | Kullanıcıya şu an soruluyor. `access` olayını bekleyin. |
 | `denied` | Kullanıcı uygulamanızı reddetti. |
-| `not_allowed` | AirLink hangi uygulama olduğunuzu anlayamadı. |
+| `not_allowed` | Konrul hangi uygulama olduğunuzu anlayamadı. |
 | `not_paired`, `device_offline`, `no_device` | O cihaz şu an kullanılamıyor. |
 | `read_failed` | Bu cihazdaki bir yol mutlak değil ya da yok. |
 | `write_failed` | `dest` oluşturulamıyor. |
-| `timeout` | Karşı cihaz 20 saniyede yanıt vermedi: ayrıldı ya da AirLink'i o yöntem için fazla eski. Android'de çağrının kendi 25 saniyesinin dolduğu anlamına da gelebilir. |
+| `timeout` | Karşı cihaz 20 saniyede yanıt vermedi: ayrıldı ya da Konrul'u o yöntem için fazla eski. Android'de çağrının kendi 25 saniyesinin dolduğu anlamına da gelebilir. |
 | `no_thumb` | O öğenin resmi yok. |
 | `is_a_folder` | Bir klasörde `files.read` / `files.stream`. |
 | `not_found`, `not_shared`, `no_permission`, `exists`, `bad_name`, `into_itself` | Karşı cihazın kendi yanıtı. |
@@ -331,4 +331,4 @@ player.play()
 | 4 | Linux ve Windows'ta API; başka bir cihazın dosyaları (`files.*`); `devices`'ta telefonlar |
 | 3 | Yalnızca Android: plyGround'un uygulamaları için `send`, `transfers`, `cancel`, `devices` |
 
-Bu yöntemlerin dayandığı AirLink cihazları arasındaki mesajlar [protocol.md](../protocol.md)'de anlatılır.
+Bu yöntemlerin dayandığı Konrul cihazları arasındaki mesajlar [protocol.md](../protocol.md)'de anlatılır.

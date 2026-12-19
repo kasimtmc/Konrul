@@ -47,7 +47,7 @@
   <rect x="470.0" y="108.0" width="140.0" height="92.0" rx="5" fill="#fffaf0" stroke="#2a1f3d" stroke-width="2.86"/>
   <path d="M470.0 122.0 L610.0 122.0" stroke="#2a1f3d" stroke-width="1.95"/>
   <circle cx="601.0" cy="115.0" r="2.4" fill="#ef5b4c"/><circle cx="593.0" cy="115.0" r="2.4" fill="#ffd6a5" stroke="#2a1f3d" stroke-width="1.04"/>
-  <text class="t" x="478.0" y="118.5" font-size="7.5" font-weight="700" fill="#2a1f3d">AirLink</text>
+  <text class="t" x="478.0" y="118.5" font-size="7.5" font-weight="700" fill="#2a1f3d">Konrul</text>
 </g>
     <rect class="card" x="480" y="130" width="120" height="40" rx="7" fill="#fffaf0" stroke="#2a1f3d" stroke-width="2.60"/>
     <rect x="489" y="138" width="14" height="24" rx="3" fill="#fffaf0" stroke="#2a1f3d" stroke-width="2.34"/>

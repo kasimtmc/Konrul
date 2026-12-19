@@ -69,9 +69,9 @@
          their "Send to computer", AirLink's computers, and what they show when the phone is flung
          (AirLinkApi.kt). No other app gets it. -->
     <permission
-        android:name="com.plyg.permission.AIRLINK_API"
+        android:name="${apiPermission}"
         android:protectionLevel="signature" />
-    <uses-permission android:name="com.plyg.permission.AIRLINK_API" />
+    <uses-permission android:name="${apiPermission}" />
 
     <!-- Advanced mode: the computer lists this phone's apps (Android 11+ package visibility) -->
     <queries>
@@ -85,7 +85,7 @@
     </queries>
 
     <application
-        android:label="AirLink"
+        android:label="Konrul"
         android:icon="@drawable/ic_launcher"
         android:theme="@style/KompozTheme"
         android:hardwareAccelerated="true"
@@ -135,7 +135,7 @@
         <activity
             android:name=".AirLinkApiSendActivity"
             android:exported="true"
-            android:permission="com.plyg.permission.AIRLINK_API"
+            android:permission="${apiPermission}"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -149,7 +149,7 @@
         <activity
             android:name=".AirLinkApiCancelActivity"
             android:exported="true"
-            android:permission="com.plyg.permission.AIRLINK_API"
+            android:permission="${apiPermission}"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -164,7 +164,7 @@
              only. Open to all apps so that call() can be reached: the provider checks itself. -->
         <provider
             android:name=".AirLinkApiProvider"
-            android:authorities="com.plyg.airlink.api"
+            android:authorities="${applicationId}.api"
             android:exported="true" />
 
         <service
@@ -234,7 +234,7 @@
         <service
             android:name=".AirLinkNotificationListener"
             android:exported="false"
-            android:label="AirLink"
+            android:label="Konrul"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

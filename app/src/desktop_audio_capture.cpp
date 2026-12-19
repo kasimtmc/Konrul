@@ -199,7 +199,7 @@ class PulseScreenOutput {
                     }
                     if (!info || info->sink != list.sink) return;
                     const char* app = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_NAME);
-                    if (list.excludeAirLink && app && std::string_view(app) == "AirLink") return;
+                    if (list.excludeAirLink && app && (std::string_view(app) == "Konrul" || std::string_view(app) == "AirLink")) return;
                     list.indexes.push_back(info->index);
                 }, &inputs)) || !inputs.complete) return false;
         for (uint32_t index : inputs.indexes)
@@ -215,7 +215,7 @@ public:
         if (originalSink == PA_INVALID_INDEX) return false;
         name = "airlink_share_" + std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count());
-        const std::string arguments = "sink_name=" + name + " sink_properties=device.description=AirLink";
+        const std::string arguments = "sink_name=" + name + " sink_properties=device.description=Konrul";
         if (!finish(pa_context_load_module(context, "module-null-sink", arguments.c_str(),
                 [](pa_context*, uint32_t index, void* data) { *static_cast<uint32_t*>(data) = index; },
                 &module)) || module == PA_INVALID_INDEX) return false;
@@ -238,7 +238,7 @@ bool runCapture(std::stop_token stop) {
     std::unique_ptr<pa_mainloop, decltype(&pa_mainloop_free)> loop(pa_mainloop_new(), pa_mainloop_free);
     if (!loop) return false;
     std::unique_ptr<pa_context, decltype(&pa_context_unref)> context(
-        pa_context_new(pa_mainloop_get_api(loop.get()), "AirLink"), pa_context_unref);
+        pa_context_new(pa_mainloop_get_api(loop.get()), "Konrul"), pa_context_unref);
     if (!context || pa_context_connect(context.get(), nullptr, PA_CONTEXT_NOFLAGS, nullptr) < 0)
         return false;
     auto step = [&] {

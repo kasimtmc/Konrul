@@ -140,7 +140,7 @@ object PlayerBluetoothAudio {
         if (!matches || !playing) {
             val status = when {
                 screenAudioActive && !matches -> Texts.tr("Ses ekran paylaşımı üzerinden aktarılıyor")
-                !hasAccess -> Texts.tr("Oynatmayı algılamak için AirLink bildirim erişimi gerekiyor")
+                !hasAccess -> Texts.tr("Oynatmayı algılamak için Konrul bildirim erişimi gerekiyor")
                 noPlayersSelected -> Texts.tr("Oynatıcıları seç menüsünden bir uygulama seçin")
                 matches -> Texts.tr("Bluetooth medya bağlantısı bekleniyor")
                 else -> Texts.tr("Seçili oynatıcıların oynatması bekleniyor")

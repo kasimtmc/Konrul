@@ -300,7 +300,7 @@ void playPackets(std::stop_token stop) {
     buffer.prebuf = uint32_t(-1);
     buffer.minreq = uint32_t(-1);
     buffer.fragsize = uint32_t(-1);
-    pa_simple* stream = pa_simple_new(nullptr, "AirLink", PA_STREAM_PLAYBACK, nullptr,
+    pa_simple* stream = pa_simple_new(nullptr, "Konrul", PA_STREAM_PLAYBACK, nullptr,
                                       "Telefon medya sesi", &spec, nullptr, &buffer, &error);
     if (!stream) return;
     while (!stop.stop_requested()) {

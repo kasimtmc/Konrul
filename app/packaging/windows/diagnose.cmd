@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 set "AIRLINK_DIAG_LOG=AirLink-diagnostic.log"
 set "KOMPOZ_GPU=gles"
-echo AirLink diagnostic launch. Log: "%~dp0AirLink-diagnostic.log"
+echo Konrul diagnostic launch. Log: "%~dp0AirLink-diagnostic.log"
 echo Existing processes:
 tasklist /FI "IMAGENAME eq airlink.exe"
 start "" /wait "%~dp0airlink.exe"

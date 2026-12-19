@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=AirLink
+Name=Konrul
 GenericName=Device link
 Comment=Linux, Windows ve Android cihazlarınız arasında dosya, pano, bildirim ve arama
 Exec=airlink %F

@@ -77,7 +77,7 @@ impl NodeConfig {
             hostname::get()
                 .ok()
                 .and_then(|h| h.into_string().ok())
-                .unwrap_or_else(|| "AirLink device".into())
+                .unwrap_or_else(|| "Konrul device".into())
         });
         Ok(Self {
             data_dir,

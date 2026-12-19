@@ -39,7 +39,7 @@ object AdbPairing {
     fun done(ok: Boolean, message: String) {
         val context = AirLinkService.appContext ?: return
         if (ok) {
-            post(context, Texts.tr("Gelişmiş mod hazır"), Texts.tr("AirLink artık telefon ekranını uygulama uygulama bilgisayara açabilir."), false)
+            post(context, Texts.tr("Gelişmiş mod hazır"), Texts.tr("Konrul artık telefon ekranını uygulama uygulama bilgisayara açabilir."), false)
         } else {
             post(context, Texts.tr("Eşleşme olmadı"), Texts.trf("{} — kodu yeniden girin.", message), true)
         }

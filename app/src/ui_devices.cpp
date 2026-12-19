@@ -29,7 +29,7 @@ fun ShareWindow(app: App) {
     val files = app.share()
     if (files.isNotEmpty() && app.ready()) {
         val state = rememberWindowState(size = DpSize(420.dp, 420.dp))
-        Window(onCloseRequest = { app.cancelShare() }, state = state, title = tr("AirLink ile gönder")) {
+        Window(onCloseRequest = { app.cancelShare() }, state = state, title = tr("Konrul ile gönder")) {
             Surface(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()),
                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -283,7 +283,7 @@ fun DeviceList(app: App, clipboard: ClipboardManager, onOpenSettings: () -> Unit
 
         item { SectionTitle(tr("Yakındaki cihazlar")) }
         if (nearby.isEmpty()) {
-            item { Hint(tr("Aranıyor… Diğer cihazda AirLink açık ve aynı ağda olmalı."), loading = true) }
+            item { Hint(tr("Aranıyor… Diğer cihazda Konrul açık ve aynı ağda olmalı."), loading = true) }
         } else {
             items(nearby) { peer -> NearbyPeerCard(peer, onPair = { app.pair(peer.id) }) }
         }
@@ -551,7 +551,7 @@ fun NoPairedDevices() {
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(tr("Henüz eşleşmiş cihaz yok"), style = MaterialTheme.typography.titleSmall)
-                Text(tr("Diğer cihazda da AirLink'i açın; aşağıda görününce Eşleş'e basıp iki ekrandaki kodu karşılaştırın."),
+                Text(tr("Diğer cihazda da Konrul'u açın; aşağıda görününce Eşleş'e basıp iki ekrandaki kodu karşılaştırın."),
                      style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             }
         }
@@ -653,7 +653,7 @@ fun IncomingPrompt(app: App) {
             AlertDialog(
                 onDismissRequest = {},
                 icon = { Icon(AppIcons.Apps, contentDescription = null) },
-                title = { Text(trf("{} AirLink'i kullanmak istiyor", prompt.peerName)) },
+                title = { Text(trf("{} Konrul'u kullanmak istiyor", prompt.peerName)) },
                 text = { Text(appAccessText(prompt)) },
                 confirmButton = { TextButton(onClick = { app.respond(prompt.requestId, true) }) { Text(tr("İzin ver")) } },
                 dismissButton = { TextButton(onClick = { app.respond(prompt.requestId, false) }) { Text(tr("Reddet")) } },
@@ -709,7 +709,7 @@ fun PhoneNetworkCard(app: App) {
         OutlinedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Telefonun Wi-Fi ağı açık"), style = MaterialTheme.typography.titleSmall)
-                Text(tr("Bilgisayardaki AirLink'te \"Telefonun Wi-Fi ağına katıl\"ı seçip bu adı ve parolayı yazın. Bu ağda internet yok; işiniz bitince kapatın."),
+                Text(tr("Bilgisayardaki Konrul'da \"Telefonun Wi-Fi ağına katıl\"ı seçip bu adı ve parolayı yazın. Bu ağda internet yok; işiniz bitince kapatın."),
                      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(tr("Ağ adı"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(net.ssid, style = MaterialTheme.typography.titleMedium)
@@ -754,7 +754,7 @@ fun JoinPhoneNetworkCard(app: App) {
                         Button(onClick = { app.leavePhoneNetwork(); open = false }) { Text(tr("Ağdan ayrıl")) }
                     }
                 } else {
-                    Text(tr("Telefondaki AirLink'te \"Telefonda Wi-Fi ağı aç\"a dokunun ve gösterilen adı ve parolayı buraya yazın. Bilgisayar bu sırada kendi ağından ayrılır."),
+                    Text(tr("Telefondaki Konrul'da \"Telefonda Wi-Fi ağı aç\"a dokunun ve gösterilen adı ve parolayı buraya yazın. Bilgisayar bu sırada kendi ağından ayrılır."),
                          style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (join.state == 4) {
                         Text(join.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -795,7 +795,7 @@ fun PairQrDialog(app: App, onDismiss: () -> Unit) {
                 } else {
                     QrCodeImage(link, 240)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(tr("Telefonun kamerasıyla bu kodu okutun; AirLink açılıp bu bilgisayarla eşleşir. İki cihazda da aynı kodu onaylayın."),
+                    Text(tr("Telefonun kamerasıyla bu kodu okutun; Konrul açılıp bu bilgisayarla eşleşir. İki cihazda da aynı kodu onaylayın."),
                          style = MaterialTheme.typography.bodyMedium)
                 }
             }

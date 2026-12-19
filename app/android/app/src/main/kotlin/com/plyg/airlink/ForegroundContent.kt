@@ -46,6 +46,9 @@ object ForegroundContent {
     )
     private val SHARE_LABELS = setOf("gönder", "paylaş", "share", "send")
     private const val SHARE_WAIT_MS = 6000L
+    // The share sheet entry's label: "Konrul ile gönder" / "Send with Konrul" (and AirLink's, from a
+    // share sheet that still shows the old label for a while after the update).
+    private val SHARE_NAMES = listOf("Konrul", "AirLink")
     private const val AUTOMATED_SHARE_MS = 20000L
 
     @Volatile private var automatedShareAt = 0L
@@ -114,7 +117,7 @@ object ForegroundContent {
 
     private fun mediaOrNothing(context: Context, noAccessibility: Boolean = false) {
         if (sendPlaying(context)) return
-        report(context, if (noAccessibility) Texts.tr("Ekrandaki içeriği bulmak için Erişilebilirlik'te AirLink'i açın")
+        report(context, if (noAccessibility) Texts.tr("Ekrandaki içeriği bulmak için Erişilebilirlik'te Konrul'u açın")
                         else Texts.tr("Gönderilecek içerik bulunamadı"))
     }
 
@@ -127,7 +130,7 @@ object ForegroundContent {
     @JvmStatic
     fun report(context: Context, message: String) {
         if (message.isEmpty()) return
-        handler.post { Toast.makeText(context.applicationContext, "AirLink: $message", Toast.LENGTH_SHORT).show() }
+        handler.post { Toast.makeText(context.applicationContext, "Konrul: $message", Toast.LENGTH_SHORT).show() }
     }
 
     private fun sendUris(context: Context, uris: List<Uri>) {
@@ -182,14 +185,14 @@ object ForegroundContent {
             val root = service.rootInActiveWindow
             val inSheet = root != null && root.packageName?.toString() != app
             val target = if (inSheet) nodes(root!!).firstOrNull {
-                it.isVisibleToUser && it.text?.toString()?.contains("AirLink", ignoreCase = true) == true
+                it.isVisibleToUser && it.text?.toString()?.let { text -> SHARE_NAMES.any { text.contains(it, ignoreCase = true) } } == true
             } else null
             when {
                 target != null -> clickableOf(target)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 SystemClock.elapsedRealtime() - started > SHARE_WAIT_MS -> {
                     automatedShareAt = 0L
                     if (inSheet) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-                    report(service, Texts.tr("Paylaşım menüsünde AirLink bulunamadı; menüde AirLink'i sabitleyin"))
+                    report(service, Texts.tr("Paylaşım menüsünde Konrul bulunamadı; menüde Konrul'u sabitleyin"))
                 }
                 inSheet && scrolls < 8 -> {
                     val list = nodes(root!!).firstOrNull { it.isScrollable && it.isVisibleToUser }

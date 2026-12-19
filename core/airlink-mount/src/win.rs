@@ -142,7 +142,7 @@ pub(crate) fn mount(cloud: Arc<Cloud>, rt: tokio::runtime::Handle, account: &str
     std::fs::create_dir_all(path).with_context(|| format!("{} oluşturulamadı", path.display()))?;
     let root = Entry { folder: true, ..Default::default() };
     let root_id = identity(&root);
-    let (name, version, wpath) = (wide(format!("AirLink: {label}")), wide(env!("CARGO_PKG_VERSION")), wide(path));
+    let (name, version, wpath) = (wide(format!("Konrul: {label}")), wide(env!("CARGO_PKG_VERSION")), wide(path));
     let sync_identity = account.as_bytes();
     let registration = CF_SYNC_REGISTRATION {
         StructSize: std::mem::size_of::<CF_SYNC_REGISTRATION>() as u32,

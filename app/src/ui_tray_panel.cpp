@@ -118,11 +118,11 @@ fun TrayPanel(app: App, onOpenApp: () -> Unit) {
            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("AirLink", style = MaterialTheme.typography.titleMedium)
+                    Text("Konrul", style = MaterialTheme.typography.titleMedium)
                     Text(if (online.isEmpty()) tr("Bağlı cihaz yok") else trf("{} cihaz bağlı", online.size),
                          style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
-                TextButton(onClick = onOpenApp) { Text(tr("AirLink'i aç")) }
+                TextButton(onClick = onOpenApp) { Text(tr("Konrul'u aç")) }
                 TextButton(onClick = { exitApplication() }) { Text(tr("Çık")) }
             }
         // A file offer (or a pairing) waiting: answered here too.
@@ -562,7 +562,7 @@ fun TrayPrompt(app: App, prompt: Prompt) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(if (prompt.isApp) AppIcons.Apps else if (prompt.isPairing) AppIcons.Link else AppIcons.Download, contentDescription = null, tint = cs.onSecondaryContainer)
             Spacer(modifier = Modifier.width(8.dp))
-            Text(if (prompt.isApp) trf("{} AirLink'i kullanmak istiyor", prompt.peerName)
+            Text(if (prompt.isApp) trf("{} Konrul'u kullanmak istiyor", prompt.peerName)
                  else if (prompt.isPairing) trf("{} eşleşmek istiyor", prompt.peerName) else trf("{} dosya göndermek istiyor", prompt.peerName),
                  style = MaterialTheme.typography.titleSmall, color = cs.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

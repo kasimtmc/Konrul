@@ -12,7 +12,7 @@ PlasmoidItem {
     // AirLink's state, as its tray icon shows it (airlink.status: the state, then
     // the tooltip; no file: AirLink isn't running).
     property string state: "off"
-    property string detail: "AirLink çalışmıyor · tıklayınca başlar"
+    property string detail: "Konrul çalışmıyor · tıklayınca başlar"
     // The third line counts what came (files, clipboard text): a change blinks the icon purple.
     property int received: -1
     property bool flash: false
@@ -30,7 +30,7 @@ PlasmoidItem {
         return "sh '" + script + "' " + args
     }
 
-    toolTipMainText: "AirLink"
+    toolTipMainText: "Konrul"
     toolTipSubText: detail
 
     compactRepresentation: Item {
@@ -104,7 +104,7 @@ PlasmoidItem {
                 }
                 root.received = count
             }
-            root.detail = lines[0] ? (lines[1] || "AirLink") : "AirLink çalışmıyor · tıklayınca başlar"
+            root.detail = lines[0] ? (lines[1] || "Konrul") : "Konrul çalışmıyor · tıklayınca başlar"
         }
     }
 

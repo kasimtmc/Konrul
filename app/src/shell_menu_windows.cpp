@@ -118,8 +118,8 @@ public:
 
     // IExplorerCommand
     HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*, LPWSTR* name) override {
-        *name = coString(paste_ ? (turkish() ? L"AirLink'ten yapıştır" : L"Paste from AirLink")
-                                : (turkish() ? L"AirLink ile gönder" : L"Send with AirLink"));
+        *name = coString(paste_ ? (turkish() ? L"Konrul'dan yapıştır" : L"Paste from Konrul")
+                                : (turkish() ? L"Konrul ile gönder" : L"Send with Konrul"));
         return *name ? S_OK : E_OUTOFMEMORY;
     }
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {

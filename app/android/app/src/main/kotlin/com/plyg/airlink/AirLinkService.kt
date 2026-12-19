@@ -93,7 +93,7 @@ class AirLinkService : Service() {
         )
         return builder(this, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_stat_airlink)
-            .setContentTitle(Texts.tr("AirLink hazır"))
+            .setContentTitle(Texts.tr("Konrul hazır"))
             .setContentText(Texts.tr("Cihazlarınız dosya ve pano gönderebilir"))
             .setContentIntent(openApp(this, 0))
             .setOngoing(true)
@@ -213,7 +213,7 @@ class AirLinkService : Service() {
             if (Build.VERSION.SDK_INT < 26) return
             val notifications = context.getSystemService(NotificationManager::class.java) ?: return
             notifications.createNotificationChannel(
-                NotificationChannel(CHANNEL_STATUS, Texts.tr("AirLink durumu"), NotificationManager.IMPORTANCE_MIN).apply {
+                NotificationChannel(CHANNEL_STATUS, Texts.tr("Konrul durumu"), NotificationManager.IMPORTANCE_MIN).apply {
                     setShowBadge(false)
                 },
             )

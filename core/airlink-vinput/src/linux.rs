@@ -342,7 +342,7 @@ impl Pointer {
         let keys: Vec<u16> = crate::KEY_NAMES.iter().filter_map(|n| key_code(n)).collect();
         b.keys(&keys)?;
         b.rels(&[REL_X, REL_Y, REL_WHEEL, REL_HWHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES])?;
-        let file = b.create("AirLink Touchpad", BUS_VIRTUAL, 0x1209, 0xa11c, 1, 0)?;
+        let file = b.create("Konrul Touchpad", BUS_VIRTUAL, 0x1209, 0xa11c, 1, 0)?;
         Ok(Pointer { file })
     }
     pub fn motion(&mut self, dx: i32, dy: i32) {

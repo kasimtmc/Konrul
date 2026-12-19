@@ -1,6 +1,6 @@
-# AirLink API
+# Konrul API
 
-AirLink connects your phone and computers on the local network. Its local API lets other apps on the same device use that connection:
+Konrul connects your phone and computers on the local network. Its local API lets other apps on the same device use that connection:
 - list the paired devices;
 - send them files and follow the transfers;
 - browse a paired device's files, photos, videos and music;
@@ -12,7 +12,7 @@ The API is the same on Linux, Windows and Android: JSON requests and answers, on
 
 ## Quick start
 
-On Linux, with AirLink running:
+On Linux, with Konrul running:
 
 ```python
 import json, os, socket
@@ -33,7 +33,7 @@ print(call(1, "hello", {"name": "My App", "scopes": ["basic"]}))
 print(call(2, "devices"))
 ```
 
-The first `hello` answers `"state": "asking"` and AirLink asks the user. When the user allows it, `devices` lists the paired devices.
+The first `hello` answers `"state": "asking"` and Konrul asks the user. When the user allows it, `devices` lists the paired devices.
 
 ## Connecting
 
@@ -43,7 +43,7 @@ The first `hello` answers `"state": "asking"` and AirLink asks the user. When th
 | Windows | Named pipe `\\.\pipe\airlink-api-<user name>` | Only the user's own programs; no connections from other computers. |
 | Android | `ContentResolver.call(Uri.parse("content://com.plyg.airlink.api"), "request", <request line>, null)` | One request per call; see below. |
 
-The address exists only while AirLink runs. If you can't connect, AirLink isn't running.
+The address exists only while Konrul runs. If you can't connect, Konrul isn't running.
 
 ### On Android
 
@@ -58,13 +58,13 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes"
 
 - Declare the provider in your manifest so that Android 11 and later let your app see it:
   `<queries><provider android:authorities="com.plyg.airlink.api" /></queries>`
-- `call` returns a Bundle; its `"response"` is the answer line. If AirLink isn't installed, `call` throws `IllegalArgumentException` (an unknown provider).
+- `call` returns a Bundle; its `"response"` is the answer line. If Konrul isn't installed, `call` throws `IllegalArgumentException` (an unknown provider).
 - The call blocks until the answer comes, at most 25 seconds. Never make it on the UI thread.
 - Events aren't pushed. Ask for them in a loop on a worker thread:
   - Send `{"id": …, "method": "events", "params": {"wait_ms": 20000}}`.
   - It returns `"result": [<event>, …]`: everything since your last call. It waits up to `wait_ms` for at least one.
   - Up to 1000 events are kept for your app.
-- AirLink doesn't need to be on screen: its background service answers.
+- Konrul doesn't need to be on screen: its background service answers.
 
 ## Lines
 
@@ -74,16 +74,16 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes"
 
 ## Access
 
-AirLink asks the user before an app can use it.
+Konrul asks the user before an app can use it.
 
 - **plyGround's own apps** (Gallery, File Manager, Player) need no permission.
-  - On Android, they are the apps signed with AirLink's key.
-  - On a computer, AirLink recognizes them by their program name (`gallery`, `sergi`, `raf`, `player`, optionally with a `plyground-` prefix).
+  - On Android, they are the apps signed with Konrul's key.
+  - On a computer, Konrul recognizes them by their program name (`gallery`, `sergi`, `raf`, `player`, optionally with a `plyground-` prefix).
 - **Every other app** can use the API only if both of these are true:
-  1. The user turned on **Settings → Other apps → Let other apps use AirLink**. It is off by default. While it is off, every request answers `apps_disabled`.
-  2. The user allowed that app. AirLink asks the first time the app needs something, with **Allow** and **Decline**, in its window, its tray panel and a notification.
+  1. The user turned on **Settings → Other apps → Let other apps use Konrul**. It is off by default. While it is off, every request answers `apps_disabled`.
+  2. The user allowed that app. Konrul asks the first time the app needs something, with **Allow** and **Decline**, in its window, its tray panel and a notification.
 
-AirLink tells apps apart like this:
+Konrul tells apps apart like this:
 
 | Platform | What identifies the app |
 |---|---|
@@ -91,7 +91,7 @@ AirLink tells apps apart like this:
 | Windows | Its `.exe` path |
 | Android | Its package name |
 
-The answer is remembered. The user can remove an app in **Settings → Other apps**; AirLink then asks it again the next time.
+The answer is remembered. The user can remove an app in **Settings → Other apps**; Konrul then asks it again the next time.
 
 ### Scopes
 
@@ -104,7 +104,7 @@ The answer is remembered. The user can remove an app in **Settings → Other app
 
 ### hello
 
-Start with `hello`. It names your app in AirLink's question and lists the scopes you want, so the user is asked once:
+Start with `hello`. It names your app in Konrul's question and lists the scopes you want, so the user is asked once:
 
 ```json
 {"id": 1, "method": "hello", "params": {"name": "My App", "scopes": ["basic", "files"]}}
@@ -121,7 +121,7 @@ Start with `hello`. It names your app in AirLink's question and lists the scopes
 | `granted` | Everything asked for is allowed. |
 | `asking` | The user is being asked now. An `access` event comes when they answer. |
 | `denied` | The user declined. Nothing more is asked until they remove the app in Settings. |
-| `disabled` | "Let other apps use AirLink" is off. |
+| `disabled` | "Let other apps use Konrul" is off. |
 
 `granted` lists the scopes allowed so far.
 
@@ -180,12 +180,12 @@ Each of these takes `device`. Paths are the other device's own absolute paths, a
 
 What can be reached:
 - A computer answers only while its **Settings → Share my files with paired devices** is on (else `not_shared`). Then its home folder can be browsed.
-- A phone shares its storage when AirLink has All-files access (else `no_permission`).
+- A phone shares its storage when Konrul has All-files access (else `no_permission`).
 
 Notes on `files.get`:
 - A name that is taken in `dest` gets " (2)", " (3)" and so on.
 - The `files.got` event is `{transfer_id, device_id, paths}`.
-- On Android, AirLink needs All-files access to write outside its own folder. Without it, the files stay in AirLink's download folder, and `paths` says where they are.
+- On Android, Konrul needs All-files access to write outside its own folder. Without it, the files stay in Konrul's download folder, and `paths` says where they are.
 
 ### Photos, videos and music (scope `files`)
 
@@ -229,13 +229,13 @@ Give an item's `path` to `files.get` to fetch it, or to `files.stream` to play i
 `files.stream` returns a `url` like `http://127.0.0.1:<port>/<token>/<name>`. Give it to any player as an ordinary address: ExoPlayer/Media3, GStreamer, FFmpeg, libVLC, or a web view's `<audio>`/`<video>`.
 
 How it works:
-- AirLink answers `GET` and `HEAD`, with byte ranges (`Range`, `206 Partial Content`), so seeking works.
+- Konrul answers `GET` and `HEAD`, with byte ranges (`Range`, `206 Partial Content`), so seeking works.
 - `Content-Type` comes from the file's name.
-- AirLink reads the file from the other device in 512 KiB pieces as the player asks, one piece ahead.
+- Konrul reads the file from the other device in 512 KiB pieces as the player asks, one piece ahead.
 
 Things to know:
 - The token is the address's only key. Don't share the address.
-- The address works while AirLink runs. Ask again after AirLink restarts.
+- The address works while Konrul runs. Ask again after Konrul restarts.
 - On Android, your app must allow plain HTTP to 127.0.0.1. In `res/xml/network_security_config.xml`:
 
   ```xml
@@ -264,15 +264,15 @@ Things to know:
 |---|---|
 | `bad_request` | A missing or empty parameter, or a line that isn't a request. |
 | `unknown_method` | No such method. |
-| `not_ready` | AirLink is still starting. |
-| `apps_disabled` | "Let other apps use AirLink" is off. |
+| `not_ready` | Konrul is still starting. |
+| `apps_disabled` | "Let other apps use Konrul" is off. |
 | `asking` | The user is being asked now. Wait for the `access` event. |
 | `denied` | The user declined your app. |
-| `not_allowed` | AirLink couldn't tell which app you are. |
+| `not_allowed` | Konrul couldn't tell which app you are. |
 | `not_paired`, `device_offline`, `no_device` | That device can't be used now. |
 | `read_failed` | A path on this device isn't absolute or doesn't exist. |
 | `write_failed` | `dest` can't be created. |
-| `timeout` | The other device didn't answer within 20 s: it went away, or its AirLink is too old for the method. On Android it can also mean the call's own 25 s ran out. |
+| `timeout` | The other device didn't answer within 20 s: it went away, or its Konrul is too old for the method. On Android it can also mean the call's own 25 s ran out. |
 | `no_thumb` | That item has no picture. |
 | `is_a_folder` | `files.read` / `files.stream` on a folder. |
 | `not_found`, `not_shared`, `no_permission`, `exists`, `bad_name`, `into_itself` | The other device's own answer. |
@@ -331,4 +331,4 @@ player.play()
 | 4 | The API on Linux and Windows; another device's files (`files.*`); phones in `devices` |
 | 3 | Android only: `send`, `transfers`, `cancel`, `devices` for plyGround's apps |
 
-The messages between AirLink devices that these methods rely on are described in [protocol.md](../protocol.md).
+The messages between Konrul devices that these methods rely on are described in [protocol.md](../protocol.md).

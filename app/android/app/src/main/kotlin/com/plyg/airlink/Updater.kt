@@ -24,7 +24,7 @@ object Updater {
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return Texts.tr("AirLink'e uygulama yükleme izni verin, sonra Güncelle'ye yeniden basın")
+            return Texts.tr("Konrul'a uygulama yükleme izni verin, sonra Güncelle'ye yeniden basın")
         }
         val apk = File(path)
         return try {
@@ -61,7 +61,7 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> {}
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                Toast.makeText(context, Texts.tr("Güncelleme kurulamadı: yüklü AirLink başka bir anahtarla imzalanmış"), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, Texts.tr("Güncelleme kurulamadı: yüklü Konrul başka bir anahtarla imzalanmış"), Toast.LENGTH_LONG).show()
             PackageInstaller.STATUS_FAILURE_ABORTED -> {}
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""

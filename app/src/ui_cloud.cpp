@@ -50,7 +50,7 @@ fun CloudAccountsCard(drives: Drives) {
         AlertDialog(
             onDismissRequest = { removing = "" },
             title = { Text(tr("Hesap kaldırılsın mı?")) },
-            text = { Text(tr("AirLink bu hesabın oturumunu bu bilgisayardan siler. Sürücüdeki dosyalarınız olduğu gibi kalır.")) },
+            text = { Text(tr("Konrul bu hesabın oturumunu bu bilgisayardan siler. Sürücüdeki dosyalarınız olduğu gibi kalır.")) },
             confirmButton = {
                 TextButton(onClick = {
                     drives.disconnect(removing)

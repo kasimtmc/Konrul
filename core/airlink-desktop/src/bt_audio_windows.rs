@@ -132,7 +132,7 @@ fn run_call(generation: u64, phone: &str) -> windows::core::Result<()> {
     };
     log(&format!("HFP: device {name}"));
     let Ok(device) = PhoneLineTransportDevice::FromId(&id) else {
-        set_call(generation, CallPhase::Error, "Telefon açılamadı; AirLink'i paketli kurulumdan başlatın");
+        set_call(generation, CallPhase::Error, "Telefon açılamadı; Konrul'u paketli kurulumdan başlatın");
         return Ok(());
     };
     let access = device.RequestAccessAsync()?.join()?;

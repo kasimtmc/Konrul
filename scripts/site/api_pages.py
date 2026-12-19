@@ -132,7 +132,7 @@ def page(lang):
 <meta charset="utf-8">
 <script>if (location.hostname.endsWith('github.io')) location.replace('https://plyground.org/airlink' + location.pathname.replace(/^\\/AirLink/i, '') + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} · AirLink</title>
+<title>{html.escape(title)} · Konrul</title>
 <link rel="icon" href="{up}airlink.svg">
 <link rel="stylesheet" href="{up}style.css">
 <link rel="alternate" hreflang="{'tr' if lang == 'en' else 'en'}" href="https://plyground.org/airlink/{alt}">
@@ -140,7 +140,7 @@ def page(lang):
 <body>
 <header>
   <img src="{up}airlink.svg" alt="">
-  <a href="./">AirLink</a>
+  <a href="./">Konrul</a>
   <nav><a href="https://github.com/kasimtmc/AirLink/tree/main/docs/api">GitHub</a><span class="lang">{switch}</span></nav>
 </header>
 <main class="doc">

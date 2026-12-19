@@ -1417,7 +1417,7 @@ struct App::Impl {
             std::string data = me.peek().dataDir;
             if (!online || !node || data.empty()) {
                 notices.push_back(tr("Kopyalanan dosyaların cihazı bağlı değil"));
-                platform::notifyReceived("AirLink", {}, tr("Kopyalanan dosyaların cihazı bağlı değil"));
+                platform::notifyReceived("Konrul", {}, tr("Kopyalanan dosyaların cihazı bağlı değil"));
                 return;
             }
             std::string list = "[";
@@ -1438,7 +1438,7 @@ struct App::Impl {
             if (fs::exists(u8path(t), ec)) tops.push_back(t);
         if (tops.empty()) {
             notices.push_back(tr("Yapıştırılacak bir şey yok"));
-            platform::notifyReceived("AirLink", {}, tr("Yapıştırılacak bir şey yok: AirLink'te dosya kopyalayın ya da bir dosya alın"));
+            platform::notifyReceived("Konrul", {}, tr("Yapıştırılacak bir şey yok: Konrul'da dosya kopyalayın ya da bir dosya alın"));
             return;
         }
         // (copied apart: a large file mustn't hold the window)
@@ -1508,7 +1508,7 @@ struct App::Impl {
     void announceCopied(const std::vector<std::string>& files) {
         if (files.empty()) {
             notices.push_back(tr("Kopyalanacak dosya yok: dosya yöneticisinde dosyaları seçip yeniden deneyin"));
-            platform::notifyReceived("AirLink", {}, tr("Kopyalanacak dosya yok: dosya yöneticisinde dosyaları seçip yeniden deneyin"));
+            platform::notifyReceived("Konrul", {}, tr("Kopyalanacak dosya yok: dosya yöneticisinde dosyaları seçip yeniden deneyin"));
             return;
         }
         offeredFiles = std::set<std::string>(files.begin(), files.end());
@@ -1526,7 +1526,7 @@ struct App::Impl {
         std::string text = told ? trf("{} öğe kopyalandı: başka bir bilgisayarda {} ile yapıştırın", files.size(), paste)
                                 : tr("Kopyalandı, ama bağlı başka bir bilgisayar yok");
         notices.push_back(text);
-        platform::notifyReceived("AirLink", {}, text);
+        platform::notifyReceived("Konrul", {}, text);
     }
     // Ctrl+Alt+V with another computer's copy the newest: its files fetched, then pasted.
     bool pasteRemoteClip() {
@@ -1535,7 +1535,7 @@ struct App::Impl {
         std::string data = me.peek().dataDir;
         if (!online || data.empty()) {
             notices.push_back(tr("Kopyalanan dosyaların cihazı bağlı değil"));
-            platform::notifyReceived("AirLink", {}, tr("Kopyalanan dosyaların cihazı bağlı değil"));
+            platform::notifyReceived("Konrul", {}, tr("Kopyalanan dosyaların cihazı bağlı değil"));
             return true;
         }
         {  // (the ones pasted before stay while a clipboard may hold them: a day)
@@ -2149,7 +2149,7 @@ struct App::Impl {
                  .appId = who.id, .scopes = scopes};
         std::sort(p.scopes.begin(), p.scopes.end());  // ("basic" before "files")
         uint64_t id = p.requestId;
-        std::string title = trf("{} AirLink'i kullanmak istiyor", p.peerName), text = appScopesText(p.scopes);
+        std::string title = trf("{} Konrul'u kullanmak istiyor", p.peerName), text = appScopesText(p.scopes);
         prompts.update([&](std::vector<Prompt>& list) { list.push_back(std::move(p)); });
         platform::askAppAccess(id, title, text, [id](bool accept) {
             std::lock_guard lock(offerAnswersMutex());
@@ -3148,7 +3148,7 @@ struct App::Impl {
                 App::get().answerDesktop(true);  // a trusted device: no question
             } else {
                 desktopRequest.set(DesktopRequest{.peerId = peerId, .peerName = peerNameOf(peerId, peer["name"].str()), .options = body.dump()});
-                platform::showDesktopNotification(trf("{} bu bilgisayarı kontrol etmek istiyor", peerNameOf(peerId, peer["name"].str())), tr("AirLink'te onaylayın"));
+                platform::showDesktopNotification(trf("{} bu bilgisayarı kontrol etmek istiyor", peerNameOf(peerId, peer["name"].str())), tr("Konrul'da onaylayın"));
             }
         } else if (kind == "desktop.stop") {
             if (auto r = desktopRequest.peek(); r && r->peerId == peerId) desktopRequest.set(std::nullopt);
@@ -3189,7 +3189,7 @@ struct App::Impl {
             else {
                 remoteAsk.set(DesktopRequest{.peerId = peerId, .peerName = peerNameOf(peerId, peer["name"].str())});
                 platform::showDesktopNotification(trf("{} bu bilgisayarı kumanda olarak kullanmak istiyor", peerNameOf(peerId, peer["name"].str())),
-                                                  tr("AirLink'te onaylayın"));
+                                                  tr("Konrul'da onaylayın"));
             }
 #endif
         } else if (kind.starts_with("remote.") && kind != "remote.started" && kind != "remote.stopped" && kind != "remote.error" ||
@@ -3547,7 +3547,7 @@ struct App::Impl {
         } else if (kind == "calls.error") {
             callLogLoading.set(false);
             callLogHasMore.set(false);
-            callsError.set(body["error"].str() == "no_permission" ? tr("Telefonda AirLink'e arama izinleri verilmemiş. Telefondaki AirLink'ten izin verin.")
+            callsError.set(body["error"].str() == "no_permission" ? tr("Telefonda Konrul'a arama izinleri verilmemiş. Telefondaki Konrul'dan izin verin.")
                                                                   : body["error"].str());
         } else if (kind == "call.dial_result") {
             if (body["ok"].boolean()) notices.push_back(trf("{} telefondan aranıyor", body["number"].str()));
@@ -3563,7 +3563,7 @@ struct App::Impl {
                 int(body["offset"].i64()) != phoneContactsOffset) return;
             phoneContactsLoading.set(false);
             if (body["error"].str() == "no_permission") {
-                phoneContactsError.set(tr("Telefonda AirLink'e rehber izni verilmemiş."));
+                phoneContactsError.set(tr("Telefonda Konrul'a rehber izni verilmemiş."));
                 phoneContactsHasMore.set(false);
                 return;
             }
@@ -3576,7 +3576,7 @@ struct App::Impl {
             phoneContactsHasMore.set(body["has_more"].boolean());
         } else if (kind == "sms.error") {
             smsLoading.set(false);
-            smsError.set(body["error"].str() == "no_permission" ? tr("Telefonda AirLink'e SMS izni verilmemiş. Telefondaki AirLink'ten izin verin.")
+            smsError.set(body["error"].str() == "no_permission" ? tr("Telefonda Konrul'a SMS izni verilmemiş. Telefondaki Konrul'dan izin verin.")
                                                                : body["error"].str());
         }
     }

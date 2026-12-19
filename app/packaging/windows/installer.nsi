@@ -15,14 +15,14 @@ RequestExecutionLevel user
   !error "SOURCE is not set"
 !endif
 
-Name "AirLink"
+Name "Konrul"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\AirLink"
 InstallDirRegKey HKCU "Software\AirLink" "InstallDir"
-BrandingText "AirLink ${VERSION}"
+BrandingText "Konrul ${VERSION}"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "AirLink"
-VIAddVersionKey "FileDescription" "AirLink kurulumu"
+VIAddVersionKey "ProductName" "Konrul"
+VIAddVersionKey "FileDescription" "Konrul kurulumu"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Kasim"
@@ -31,7 +31,7 @@ VIAddVersionKey "LegalCopyright" "Kasim"
 !define MUI_ICON "${NSISDIR}\Contrib\Graphics\Icons\modern-install.ico"
 !define MUI_UNICON "${NSISDIR}\Contrib\Graphics\Icons\modern-uninstall.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\airlink.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "AirLink'i başlat"
+!define MUI_FINISHPAGE_RUN_TEXT "Konrul'u başlat"
 
 !insertmacro MUI_PAGE_LICENSE "${SOURCE}\LICENSE.txt"
 !insertmacro MUI_PAGE_DIRECTORY
@@ -44,12 +44,12 @@ VIAddVersionKey "LegalCopyright" "Kasim"
 
 ; Windows 11's new right-click menu: its package is signed with AirLink's own certificate, which
 ; Windows trusts only once it is in the computer's Trusted People store.
-LangString ShellAsk ${LANG_TURKISH} "AirLink'in Windows 11'in yeni sağ tık menüsünde görünmesi için (AirLink ile gönder, AirLink'ten yapıştır) Windows'un AirLink'in kendi imza sertifikasına güvenmesi gerekiyor.$\r$\n$\r$\nEvet derseniz sertifika bu bilgisayarın Güvenilir Kişiler deposuna eklenir; Windows bunun için bir kez yönetici izni ister. Bu sertifika yalnızca AirLink'in menü paketini kurmaya yarar, başka bir şeye güven vermez.$\r$\n$\r$\nAirLink'in sertifikasına güvenilsin mi?"
-LangString ShellAsk ${LANG_ENGLISH} "For AirLink to show in Windows 11's new right-click menu (Send with AirLink, Paste from AirLink), Windows must trust AirLink's own signing certificate.$\r$\n$\r$\nIf you say yes, the certificate is added to this computer's Trusted People store; Windows asks once for administrator permission. The certificate only lets AirLink's menu package install and grants trust to nothing else.$\r$\n$\r$\nTrust AirLink's certificate?"
-LangString ShellDeclined ${LANG_TURKISH} "AirLink, Windows 11'in yeni menüsünde görünmeyecek. AirLink ile gönder ve AirLink'ten yapıştır, menüde Diğer seçenekleri göster altındaki klasik menüde çalışmaya devam eder (Geliştirici Modu açıksa yeni menüde de görünür).$\r$\n$\r$\nSertifikayı sonra eklemek için kurulumu yeniden çalıştırın."
-LangString ShellDeclined ${LANG_ENGLISH} "AirLink won't show in Windows 11's new menu. Send with AirLink and Paste from AirLink keep working in the classic menu, under Show more options (and in the new menu too when Developer Mode is on).$\r$\n$\r$\nTo add the certificate later, run the installer again."
-LangString ShellFailed ${LANG_TURKISH} "AirLink'in sertifikası eklenemedi (yönetici izni verilmemiş olabilir). AirLink ile gönder ve AirLink'ten yapıştır, menüde Diğer seçenekleri göster altındaki klasik menüde çalışmaya devam eder.$\r$\n$\r$\nYeniden denemek için kurulumu yeniden çalıştırın."
-LangString ShellFailed ${LANG_ENGLISH} "AirLink's certificate couldn't be added (administrator permission may have been refused). Send with AirLink and Paste from AirLink keep working in the classic menu, under Show more options.$\r$\n$\r$\nTo try again, run the installer again."
+LangString ShellAsk ${LANG_TURKISH} "Konrul'un Windows 11'in yeni sağ tık menüsünde görünmesi için (Konrul ile gönder, Konrul'dan yapıştır) Windows'un Konrul'un kendi imza sertifikasına güvenmesi gerekiyor.$\r$\n$\r$\nEvet derseniz sertifika bu bilgisayarın Güvenilir Kişiler deposuna eklenir; Windows bunun için bir kez yönetici izni ister. Bu sertifika yalnızca Konrul'un menü paketini kurmaya yarar, başka bir şeye güven vermez.$\r$\n$\r$\nAirLink'in sertifikasına güvenilsin mi?"
+LangString ShellAsk ${LANG_ENGLISH} "For Konrul to show in Windows 11's new right-click menu (Send with Konrul, Paste from Konrul), Windows must trust Konrul's own signing certificate.$\r$\n$\r$\nIf you say yes, the certificate is added to this computer's Trusted People store; Windows asks once for administrator permission. The certificate only lets Konrul's menu package install and grants trust to nothing else.$\r$\n$\r$\nTrust Konrul's certificate?"
+LangString ShellDeclined ${LANG_TURKISH} "Konrul, Windows 11'in yeni menüsünde görünmeyecek. Konrul ile gönder ve Konrul'dan yapıştır, menüde Diğer seçenekleri göster altındaki klasik menüde çalışmaya devam eder (Geliştirici Modu açıksa yeni menüde de görünür).$\r$\n$\r$\nSertifikayı sonra eklemek için kurulumu yeniden çalıştırın."
+LangString ShellDeclined ${LANG_ENGLISH} "Konrul won't show in Windows 11's new menu. Send with Konrul and Paste from Konrul keep working in the classic menu, under Show more options (and in the new menu too when Developer Mode is on).$\r$\n$\r$\nTo add the certificate later, run the installer again."
+LangString ShellFailed ${LANG_TURKISH} "Konrul'un sertifikası eklenemedi (yönetici izni verilmemiş olabilir). Konrul ile gönder ve Konrul'dan yapıştır, menüde Diğer seçenekleri göster altındaki klasik menüde çalışmaya devam eder.$\r$\n$\r$\nYeniden denemek için kurulumu yeniden çalıştırın."
+LangString ShellFailed ${LANG_ENGLISH} "Konrul's certificate couldn't be added (administrator permission may have been refused). Send with Konrul and Paste from Konrul keep working in the classic menu, under Show more options.$\r$\n$\r$\nTo try again, run the installer again."
 
 ; Asks to trust the certificate when the signed package is there, on Windows 11, and the
 ; certificate isn't trusted yet. Not in a silent install (AirLink's own update): it asked before.
@@ -76,7 +76,7 @@ done:
 !endif
 FunctionEnd
 
-Section "AirLink"
+Section "Konrul"
   ; A running AirLink holds airlink.exe open: close it first (an update).
   nsExec::Exec 'taskkill /IM airlink.exe /F'
   Sleep 500
@@ -104,9 +104,10 @@ Section "AirLink"
   Call TrustShellCertificate
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\AirLink.lnk" "$INSTDIR\airlink.exe"
+  Delete "$SMPROGRAMS\AirLink.lnk"  ; (its name before the app was called Konrul)
+  CreateShortcut "$SMPROGRAMS\Konrul.lnk" "$INSTDIR\airlink.exe"
   WriteRegStr HKCU "Software\AirLink" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "AirLink"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Konrul"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Kasim"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\airlink.exe"
@@ -125,6 +126,7 @@ Section "Uninstall"
   Sleep 500
   ; Explorer's "AirLink ile gönder", the Send To shortcut and the start-at-login entry.
   nsExec::Exec '"$INSTDIR\airlink.exe" --unregister'
+  Delete "$SMPROGRAMS\Konrul.lnk"
   Delete "$SMPROGRAMS\AirLink.lnk"
   RMDir /r "$INSTDIR\fonts"
   RMDir /r "$INSTDIR\licenses"

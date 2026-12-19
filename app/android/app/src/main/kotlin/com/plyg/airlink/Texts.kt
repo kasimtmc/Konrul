@@ -56,10 +56,10 @@ object Texts {
 
     private val ENGLISH = mapOf(
         // The service and requests
-        "AirLink hazır" to "AirLink is ready",
+        "Konrul hazır" to "Konrul is ready",
         "Cihazlarınız dosya ve pano gönderebilir" to "Your devices can send files and the clipboard",
         "Durdur" to "Stop",
-        "AirLink durumu" to "AirLink status",
+        "Konrul durumu" to "Konrul status",
         "Eşleşme ve dosya istekleri" to "Pairing and file requests",
         "{} eşleşmek istiyor" to "{} wants to pair",
         "Kod: {} {} — diğer cihazdakiyle aynıysa onaylayın" to "Code: {} {} — confirm if it matches the other device",
@@ -98,21 +98,21 @@ object Texts {
         "Vazgeç" to "Cancel",
         "Kaydet" to "Save",
         "Ses ekran paylaşımı üzerinden aktarılıyor" to "Audio goes through the screen share",
-        "Oynatmayı algılamak için AirLink bildirim erişimi gerekiyor" to "Detecting playback needs AirLink's notification access",
+        "Oynatmayı algılamak için Konrul bildirim erişimi gerekiyor" to "Detecting playback needs Konrul's notification access",
         "Oynatıcıları seç menüsünden bir uygulama seçin" to "Pick an app with Pick players",
         "Bluetooth medya bağlantısı bekleniyor" to "Waiting for the Bluetooth media connection",
         "Seçili oynatıcıların oynatması bekleniyor" to "Waiting for a chosen player to play",
         // Fling and sharing
         "Paylaşılan içerik okunamadı" to "Couldn't read the shared content",
-        "Ekrandaki içeriği bulmak için Erişilebilirlik'te AirLink'i açın" to "Turn on AirLink in Accessibility to find what's on screen",
+        "Ekrandaki içeriği bulmak için Erişilebilirlik'te Konrul'u açın" to "Turn on Konrul in Accessibility to find what's on screen",
         "Gönderilecek içerik bulunamadı" to "Nothing to send was found",
-        "Paylaşım menüsünde AirLink bulunamadı; menüde AirLink'i sabitleyin" to "AirLink isn't in the share menu; pin AirLink there",
+        "Paylaşım menüsünde Konrul bulunamadı; menüde Konrul'u sabitleyin" to "Konrul isn't in the share menu; pin Konrul there",
         // File transfers
         "Dosya aktarımları" to "File transfers",
         "İptal" to "Cancel",
         // Updates
-        "AirLink'e uygulama yükleme izni verin, sonra Güncelle'ye yeniden basın" to "Allow AirLink to install apps, then press Update again",
-        "Güncelleme kurulamadı: yüklü AirLink başka bir anahtarla imzalanmış" to "Couldn't install the update: the installed AirLink is signed with another key",
+        "Konrul'a uygulama yükleme izni verin, sonra Güncelle'ye yeniden basın" to "Allow Konrul to install apps, then press Update again",
+        "Güncelleme kurulamadı: yüklü Konrul başka bir anahtarla imzalanmış" to "Couldn't install the update: the installed Konrul is signed with another key",
         "Güncelleme kurulamadı: {}" to "Couldn't install the update: {}",
         // Advanced mode
         "Eşleme kodunu buraya yazın" to "Type the pairing code here",
@@ -121,7 +121,7 @@ object Texts {
         "6 haneli kod veya kod:port" to "6-digit code or code:port",
         "Kodu gir" to "Enter code",
         "Gelişmiş mod hazır" to "Advanced mode is ready",
-        "AirLink artık telefon ekranını uygulama uygulama bilgisayara açabilir." to "AirLink can now open the phone's apps one by one on the computer.",
+        "Konrul artık telefon ekranını uygulama uygulama bilgisayara açabilir." to "Konrul can now open the phone's apps one by one on the computer.",
         "Eşleşme olmadı" to "Pairing didn't work",
         "{} — kodu yeniden girin." to "{} — enter the code again.",
         "Eşleniyor…" to "Pairing…",

@@ -73,8 +73,8 @@ fun OtherAppsCard(app: App) {
                 Icon(AppIcons.Apps, contentDescription = null, tint = cs.primary)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("Diğer uygulamalar AirLink'i kullanabilsin"), style = MaterialTheme.typography.titleMedium)
-                    Text(tr("Açıkken bu cihazdaki uygulamalar AirLink'ten cihazlarınızı görmek, dosya göndermek ya da dosyalara erişmek isteyebilir. Her uygulama ilk kez istediğinde sorulur. plyGround'un uygulamaları için gerekmez."),
+                    Text(tr("Diğer uygulamalar Konrul'u kullanabilsin"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Açıkken bu cihazdaki uygulamalar Konrul'dan cihazlarınızı görmek, dosya göndermek ya da dosyalara erişmek isteyebilir. Her uygulama ilk kez istediğinde sorulur. plyGround'un uygulamaları için gerekmez."),
                          style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -105,13 +105,13 @@ fun ShortcutsCard(app: App) {
     var editing by remember { mutableStateOf("") }  // the shortcut being changed
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(tr("AirLink'in kısayolları her uygulamada çalışır. Başka bir kısayolla çakışırsa ya da başka tuşlar isterseniz değiştirin."),
+            Text(tr("Konrul'un kısayolları her uygulamada çalışır. Başka bir kısayolla çakışırsa ya da başka tuşlar isterseniz değiştirin."),
                  style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             ShortcutRow(app, "copy-files", tr("Seçili dosyaları kopyala"),
                         tr("Dosya yöneticisinde seçili dosyaları başka bir bilgisayarda yapıştırmak için kopyalar."),
                         onEdit = { editing = "copy-files" })
             ShortcutRow(app, "paste-text", tr("Yapıştır"),
-                        tr("Başka bir bilgisayarda kopyalanan dosyaları açık klasöre, ya da AirLink'e son gelen metni imlecin olduğu yere yapıştırır; hangisi daha yeniyse."),
+                        tr("Başka bir bilgisayarda kopyalanan dosyaları açık klasöre, ya da Konrul'a son gelen metni imlecin olduğu yere yapıştırır; hangisi daha yeniyse."),
                         onEdit = { editing = "paste-text" })
         }
     }
@@ -363,8 +363,8 @@ fun StartAtLoginCard() {
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (isDesktop()) tr("Oturum açılınca başlat") else tr("Telefon açılınca başlat"), style = MaterialTheme.typography.titleMedium)
-                Text(if (isDesktop()) tr("AirLink oturum açtığınızda pencere açmadan sistem tepsisinde başlar; cihazlarınız bu bilgisayara hemen bağlanabilir.")
-                     else tr("AirLink telefon açıldığında ve güncellendiğinde uygulamayı açmanızı beklemeden arka planda başlar; bilgisayarlarınız telefona hemen bağlanabilir."),
+                Text(if (isDesktop()) tr("Konrul oturum açtığınızda pencere açmadan sistem tepsisinde başlar; cihazlarınız bu bilgisayara hemen bağlanabilir.")
+                     else tr("Konrul telefon açıldığında ve güncellendiğinde uygulamayı açmanızı beklemeden arka planda başlar; bilgisayarlarınız telefona hemen bağlanabilir."),
                      style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -401,7 +401,7 @@ fun UpdatesCard() {
         // (Google Play's copy: Play updates it)
         OutlinedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(trf("AirLink {}", appVersion()), style = MaterialTheme.typography.titleSmall)
+                Text(trf("Konrul {}", appVersion()), style = MaterialTheme.typography.titleSmall)
                 Text(tr("Güncellemeler Google Play'den gelir"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
@@ -411,7 +411,7 @@ fun UpdatesCard() {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(trf("AirLink {}", appVersion()), style = MaterialTheme.typography.titleSmall)
+                    Text(trf("Konrul {}", appVersion()), style = MaterialTheme.typography.titleSmall)
                     val line = updateLine(u)
                     if (line.isNotEmpty()) {
                         Text(line, style = MaterialTheme.typography.bodySmall,
@@ -521,7 +521,7 @@ fun BatteryRestrictionCard() {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("Pil kısıtlaması"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("Android pil tasarrufu için AirLink'i arka planda yavaşlatabilir ya da durdurabilir; ekran kapalıyken dosya, pano ve aramalar gecikebilir. AirLink'in kısıtlamasız çalışmasına izin verin."),
+            Text(tr("Android pil tasarrufu için Konrul'u arka planda yavaşlatabilir ya da durdurabilir; ekran kapalıyken dosya, pano ve aramalar gecikebilir. Konrul'un kısıtlamasız çalışmasına izin verin."),
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilledTonalButton(onClick = { requestBatteryExemption() }) { Text(tr("Kısıtlamayı kaldır")) }
         }
@@ -533,7 +533,7 @@ fun BackgroundAutostartCard() {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("Arka planda bağlı kal"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("Xiaomi, uygulama süreci kapandığında AirLink'in yeniden başlamasını engelleyebilir. Ayarlar'da AirLink için arka planda otomatik başlatmayı açın."),
+            Text(tr("Xiaomi, uygulama süreci kapandığında Konrul'un yeniden başlamasını engelleyebilir. Ayarlar'da Konrul için arka planda otomatik başlatmayı açın."),
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilledTonalButton(onClick = { openBackgroundAutostartSettings() }) { Text(tr("Otomatik başlatma ayarları")) }
         }
@@ -549,7 +549,7 @@ fun NotificationAccessCard(app: App) {
                 Text(tr("Bu telefonun bildirimleri eşleşmiş bilgisayarlara gidiyor; oradan kapatılabilir ya da yanıtlanabilir."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(tr("Bilgisayarlarınız bu telefonun bildirimlerini görsün ve mesajları oradan yanıtlayın. Ayarlar'da AirLink'e bildirim erişimi verin."),
+                Text(tr("Bilgisayarlarınız bu telefonun bildirimlerini görsün ve mesajları oradan yanıtlayın. Ayarlar'da Konrul'a bildirim erişimi verin."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = { app.openNotificationAccessSettings() }) { Text(tr("İzin ver")) }
             }
@@ -566,7 +566,7 @@ fun SmsAccessCard(app: App) {
                 Text(tr("Eşleşmiş bilgisayarlar bu telefonun SMS'lerini görebilir ve gönderebilir."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(tr("Bilgisayarınızdan mesajlarınızı okuyun ve SMS gönderin. AirLink'e SMS (ve isimler için kişiler) izni verin."),
+                Text(tr("Bilgisayarınızdan mesajlarınızı okuyun ve SMS gönderin. Konrul'a SMS (ve isimler için kişiler) izni verin."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = { app.requestSmsAccess() }) { Text(tr("İzin ver")) }
             }
@@ -584,7 +584,7 @@ fun FilesAccessCard(app: App) {
                 Text(tr("Eşleşmiş bilgisayarlar bu telefonun dosyalarını ve galerisini görebilir, indirebilir, yükleyebilir ve silebilir."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(tr("Telefonunuzun dosyalarına ve fotoğraflarına bilgisayardan bir dosya yöneticisi gibi ulaşın. AirLink'e tüm dosyalara erişim izni verin."),
+                Text(tr("Telefonunuzun dosyalarına ve fotoğraflarına bilgisayardan bir dosya yöneticisi gibi ulaşın. Konrul'a tüm dosyalara erişim izni verin."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = { app.requestFilesAccess() }) { Text(tr("İzin ver")) }
             }
@@ -601,7 +601,7 @@ fun CallAccessCard(app: App) {
                 Text(tr("Telefon çalınca eşleşmiş bilgisayarlar arayanı görür; oradan yanıtlanabilir, reddedilebilir ya da numara aratılabilir."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(tr("Kim aradığını bilgisayarda görün, aramayı oradan reddedin ve arama kaydınıza ulaşın. AirLink'e telefon ve arama izinleri verin."),
+                Text(tr("Kim aradığını bilgisayarda görün, aramayı oradan reddedin ve arama kaydınıza ulaşın. Konrul'a telefon ve arama izinleri verin."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = { app.requestCallAccess() }) { Text(tr("İzin ver")) }
             }
@@ -618,7 +618,7 @@ fun ScreenControlCard(app: App) {
                 Text(tr("Bilgisayar ekranınızı görmek istediğinde onayınız sorulur; paylaşım sürerken oradan dokunabilir ve kaydırabilir."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(tr("Ekranınız bilgisayarda görünebilir (her seferinde onayınızla). Oradan dokunmak için Erişilebilirlik'te \"AirLink ekran kontrolü\"nü açın."),
+                Text(tr("Ekranınız bilgisayarda görünebilir (her seferinde onayınızla). Oradan dokunmak için Erişilebilirlik'te \"Konrul ekran kontrolü\"nü açın."),
                      color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = { app.openScreenControlSettings() }) { Text(tr("Erişilebilirliği aç")) }
             }
@@ -705,7 +705,7 @@ fun FlingCard(app: App) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(tr("Fırlatarak gönder"), style = MaterialTheme.typography.titleMedium)
-                    Text(tr("Telefonu bilgisayara doğru kısa ve hızlı bir hareketle itin. AirLink açıkken paylaşılan dosyalar ya da kopyalanan metin, başka bir uygulama açıkken o uygulamanın gösterdiği içerik gider: galerideki fotoğraf ya da video, galeri ve dosya yöneticisinde seçili dosyalar, çalan müzik."),
+                    Text(tr("Telefonu bilgisayara doğru kısa ve hızlı bir hareketle itin. Konrul açıkken paylaşılan dosyalar ya da kopyalanan metin, başka bir uygulama açıkken o uygulamanın gösterdiği içerik gider: galerideki fotoğraf ya da video, galeri ve dosya yöneticisinde seçili dosyalar, çalan müzik."),
                          style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                     Text(if (target.isEmpty()) tr("Hedef: çevrimiçi bilgisayar yok") else trf("Hedef: {}", app.peerName(target)),
                          style = MaterialTheme.typography.labelMedium)
@@ -714,7 +714,7 @@ fun FlingCard(app: App) {
                 Switch(checked = app.flingEnabled(), onCheckedChange = { app.setFlingEnabled(it) })
             }
             if (app.flingEnabled() && !app.screenControl()) {
-                Text(tr("Diğer uygulamalardan göndermek için Erişilebilirlik'te \"AirLink ekran kontrolü\" açık olmalı."),
+                Text(tr("Diğer uygulamalardan göndermek için Erişilebilirlik'te \"Konrul ekran kontrolü\" açık olmalı."),
                      style = MaterialTheme.typography.bodySmall, color = cs.primary)
                 OutlinedButton(onClick = { app.openScreenControlSettings() }) { Text(tr("Erişilebilirliği aç")) }
             }

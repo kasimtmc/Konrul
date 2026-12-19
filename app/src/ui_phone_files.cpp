@@ -13,13 +13,13 @@ fun PhoneFilesProblem(error: String, onRetry: () -> Unit) {
     } else if (error == "not_shared") {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             EmptyState(AppIcons.Computer, tr("Bu bilgisayar dosyalarını paylaşmıyor"),
-                       tr("O bilgisayarda AirLink'i açın, Ayarlar'da \"Dosyalarımı eşleşmiş cihazlarla paylaş\" anahtarını açın."))
+                       tr("O bilgisayarda Konrul'u açın, Ayarlar'da \"Dosyalarımı eşleşmiş cihazlarla paylaş\" anahtarını açın."))
             TextButton(onClick = onRetry) { Text(tr("Yeniden dene")) }
         }
     } else if (error == "no_permission") {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             EmptyState(AppIcons.Folder, tr("Telefonda izin gerekiyor"),
-                       tr("Telefonda AirLink'i açın, Ayarlar > İzinler'de \"Dosyaları bilgisayardan kullan\" kartından tüm dosyalara erişim izni verin."))
+                       tr("Telefonda Konrul'u açın, Ayarlar > İzinler'de \"Dosyaları bilgisayardan kullan\" kartından tüm dosyalara erişim izni verin."))
             TextButton(onClick = onRetry) { Text(tr("Yeniden dene")) }
         }
     } else {

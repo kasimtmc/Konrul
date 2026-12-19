@@ -23,7 +23,12 @@ import android.view.WindowManager
  */
 object AirLinkApi {
     const val VERSION = 5
-    const val AUTHORITY = "com.plyg.airlink.api"
+    /** The provider's authority: com.plyg.airlink.api (a debug build's: com.plyg.airlink.debug.api). */
+    fun authority(context: Context) = context.packageName + ".api"
+    /** The signature permission: com.plyg.permission.AIRLINK_API (a debug build's: ..._DEBUG, as two
+     *  apps signed with different keys may not declare the same one). */
+    fun permission(context: Context) =
+        "com.plyg.permission.AIRLINK_API" + if (context.packageName.endsWith(".debug")) "_DEBUG" else ""
     const val ACTION_SEND = "com.plyg.airlink.action.SEND_TO_DEVICE"
     const val EXTRA_DEVICE_ID = "com.plyg.airlink.extra.DEVICE_ID"
     const val EXTRA_FROM_FLING = "com.plyg.airlink.extra.FROM_FLING"
@@ -77,7 +82,7 @@ object AirLinkApi {
                                    if (ended) now else 0L, f.getOrNull(9) ?: "outgoing", f.getOrNull(10) ?: "api")
         transfers.values.removeIf { it.endedAt != 0L && now - it.endedAt > KEEP_ENDED_MS }
         try {
-            AirLinkService.appContext?.contentResolver?.notifyChange(Uri.parse("content://$AUTHORITY/transfers/${f[0]}"), null)
+            AirLinkService.appContext?.let { it.contentResolver.notifyChange(Uri.parse("content://${authority(it)}/transfers/${f[0]}"), null) }
         } catch (_: Exception) { }
     }
 
@@ -92,7 +97,7 @@ object AirLinkApi {
     @JvmStatic
     fun changed(context: Context) {
         try {
-            context.contentResolver.notifyChange(Uri.parse("content://$AUTHORITY/"), null)
+            context.contentResolver.notifyChange(Uri.parse("content://${authority(context)}/"), null)
         } catch (_: Exception) { }
     }
 
@@ -166,7 +171,7 @@ class AirLinkApiProvider : ContentProvider() {
             // plyGround's apps (signed with AirLink's key) may do everything; any other app only what
             // the user allowed it (AirLink asks, the first time: app_state.cpp's apiRequest).
             val uid = android.os.Binder.getCallingUid()
-            val plyground = context.checkCallingPermission("com.plyg.permission.AIRLINK_API") ==
+            val plyground = context.checkCallingPermission(AirLinkApi.permission(context)) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             val pm = context.packageManager
             val pkg = pm.getPackagesForUid(uid)?.firstOrNull().orEmpty()
@@ -184,7 +189,7 @@ class AirLinkApiProvider : ContentProvider() {
                        sortOrder: String?): Cursor? {
         val context = context ?: return null
         // (the queries are plyGround's apps' only, as before; other apps use call("request"))
-        if (context.checkCallingPermission("com.plyg.permission.AIRLINK_API") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        if (context.checkCallingPermission(AirLinkApi.permission(context)) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             throw SecurityException("AirLink's queries are for plyGround's apps; use call(\"request\") (docs/api)")
         return when (uri.pathSegments.firstOrNull()) {
             "status" -> MatrixCursor(arrayOf("api_version", "fling_enabled", "fling_target")).apply {
@@ -203,7 +208,7 @@ class AirLinkApiProvider : ContentProvider() {
                 }
             }
             else -> null
-        }?.also { it.setNotificationUri(context.contentResolver, Uri.parse("content://${AirLinkApi.AUTHORITY}/")) }
+        }?.also { it.setNotificationUri(context.contentResolver, Uri.parse("content://${AirLinkApi.authority(context)}/")) }
     }
 
     override fun getType(uri: Uri): String? = null

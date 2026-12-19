@@ -28,7 +28,7 @@ desktop_entry() {  # Exec
     cat <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=AirLink
+Name=Konrul
 GenericName=Device link
 Comment=Linux, Windows ve Android cihazlarınız arasında dosya, pano, bildirim ve arama
 Exec=$1 %F
@@ -63,7 +63,7 @@ mkdir -p "$stage/$tarname/packaging"
 cp -r "$linux"/. "$stage/$tarname/packaging/"
 cp "$root/README.md" "$stage/$tarname/"
 cat > "$stage/$tarname/INSTALL.txt" <<TXT
-AirLink $version for Linux (x86_64, glibc 2.35+)
+Konrul $version for Linux (x86_64, glibc 2.35+)
 
 Run ./airlink, or install the menu entry, the file-manager menus and the KDE panel widget
 for this user:
@@ -94,7 +94,8 @@ Actions=airlinkSend;
 X-KDE-Priority=TopLevel
 
 [Desktop Action airlinkSend]
-Name=AirLink ile gönder
+Name=Send with Konrul
+Name[tr]=Konrul ile gönder
 Icon=airlink
 Exec=/usr/bin/airlink --send %F
 DESKTOP
@@ -115,7 +116,7 @@ Recommends: bluez, pulseaudio-utils, libnotify-bin
 Section: net
 Priority: optional
 Homepage: https://github.com/kasimtmc/AirLink
-Description: Seamless link between Linux, Windows and Android devices
+Description: Konrul: seamless link between Linux, Windows and Android devices
  Files, clipboard, notifications, SMS, calls, phone screen and phone audio
  between paired devices on your own network, with no account and no cloud.
 CONTROL

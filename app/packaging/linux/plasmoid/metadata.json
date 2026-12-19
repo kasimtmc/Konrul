@@ -1,8 +1,8 @@
 {
     "KPlugin": {
         "Id": "dev.airlink.panel",
-        "Name": "AirLink",
-        "Name[tr]": "AirLink",
+        "Name": "Konrul",
+        "Name[tr]": "Konrul",
         "Description": "Your devices, the phone's media, messages, notifications and calls, from the panel",
         "Description[tr]": "Cihazlarınız, telefonun medyası, mesajlar, bildirimler ve aramalar panelden",
         "Icon": "airlink",

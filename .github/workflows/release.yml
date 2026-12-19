@@ -251,4 +251,4 @@ jobs:
           (cd files && sha256sum * > SHA256SUMS)
           notes=docs/releases/$tag.md
           [ -f "$notes" ] || notes=/dev/null
-          gh release create "$tag" files/* --draft --prerelease --title "AirLink $version" --notes-file "$notes"
+          gh release create "$tag" files/* --draft --prerelease --title "Konrul $version" --notes-file "$notes"

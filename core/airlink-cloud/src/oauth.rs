@@ -192,16 +192,16 @@ async fn wait_for_code(v4: Option<TcpListener>, v6: Option<TcpListener>, state: 
         }
         let get = |key: &str| url.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned());
         if get("state").as_deref() != Some(state) {
-            reply(&mut stream, say("Bu giriş isteği AirLink'in değil.", "This sign-in request isn't AirLink's.")).await;
+            reply(&mut stream, say("Bu giriş isteği Konrul'un değil.", "This sign-in request isn't Konrul's.")).await;
             continue;
         }
         if let Some(code) = get("code") {
-            reply(&mut stream, say("AirLink hesaba bağlandı. Bu sekmeyi kapatabilirsiniz.", "AirLink is connected to the account. You can close this tab.")).await;
+            reply(&mut stream, say("Konrul hesaba bağlandı. Bu sekmeyi kapatabilirsiniz.", "Konrul is connected to the account. You can close this tab.")).await;
             return Ok(code);
         }
         let error = get("error_description").or_else(|| get("error")).unwrap_or_else(|| say("bilinmeyen hata", "unknown error").to_owned());
-        reply(&mut stream, say("Giriş tamamlanmadı. Bu sekmeyi kapatıp AirLink'te yeniden deneyin.",
-                              "The sign-in didn't finish. Close this tab and try again in AirLink.")).await;
+        reply(&mut stream, say("Giriş tamamlanmadı. Bu sekmeyi kapatıp Konrul'da yeniden deneyin.",
+                              "The sign-in didn't finish. Close this tab and try again in Konrul.")).await;
         bail!("{}: {error}", say("giriş reddedildi", "the sign-in was refused"));
     }
 }
@@ -261,7 +261,7 @@ mod tests {
             out
         };
         assert!(get("/favicon.ico").await.starts_with("HTTP/1.1 404"));
-        assert!(get("/?code=x&state=other").await.contains("AirLink'in değil"));
+        assert!(get("/?code=x&state=other").await.contains("Konrul'un değil"));
         assert!(get("/?code=c0de&state=s1").await.contains("bağlandı"));
         assert_eq!(wait.await.unwrap().unwrap(), "c0de");
     }

@@ -12,8 +12,8 @@
   IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
   <Identity Name="com.plyg.AirLink" Publisher="CN=AirLink" Version="0.1.0.0" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>AirLink</DisplayName>
-    <PublisherDisplayName>AirLink</PublisherDisplayName>
+    <DisplayName>Konrul</DisplayName>
+    <PublisherDisplayName>Konrul</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <!-- Keep AppData and the registry shared with the unpackaged app (same pairings). -->
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
@@ -27,7 +27,7 @@
   </Resources>
   <Applications>
     <Application Id="AirLink" Executable="airlink.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="AirLink" Description="AirLink"
+      <uap:VisualElements DisplayName="Konrul" Description="Konrul"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
         BackgroundColor="transparent"/>
       <Extensions>

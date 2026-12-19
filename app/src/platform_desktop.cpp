@@ -164,7 +164,7 @@ std::vector<std::string> runPicker() {
     std::string cmd;
     const char* desktop = std::getenv("XDG_CURRENT_DESKTOP");
     bool kde = desktop && std::string(desktop).find("KDE") != std::string::npos;
-    std::string title = tr("AirLink: dosya gönder");  // (no quote in it: it goes in '…' below)
+    std::string title = tr("Konrul: dosya gönder");  // (no quote in it: it goes in '…' below)
     if ((kde || !have("zenity")) && have("kdialog"))
         cmd = "kdialog --title '" + title + "' --getopenfilename --multiple --separate-output \"$HOME\" 2>/dev/null";
     else if (have("zenity"))
@@ -211,7 +211,7 @@ std::string toUtf8(const wchar_t* w) {
 
 void pickFiles(std::function<void(std::vector<std::string>)> done) {
     // The system's file dialog, on a thread of its own (COM's single-threaded apartment).
-    std::string titleText = tr("AirLink: dosya gönder");
+    std::string titleText = tr("Konrul: dosya gönder");
     std::wstring title = std::filesystem::path(std::u8string(titleText.begin(), titleText.end())).wstring();
     std::thread([done = std::move(done), title] {
         std::vector<std::string> paths;
@@ -544,7 +544,7 @@ void handleLaunch(int argc, char** argv) {
     if (phoneApp) lines.push_back(std::string(kAppLine) + phoneApp->first + "\t" + phoneApp->second);
     if (paste) lines.push_back(std::string(kPasteLine) + *paste);
     if (forward(lines)) {
-        if (lines.empty()) std::fprintf(stderr, "AirLink is already running.\n");
+        if (lines.empty()) std::fprintf(stderr, "Konrul is already running.\n");
         std::exit(0);
     }
     serve();
@@ -629,10 +629,12 @@ void setRegistryString(HKEY root, const std::wstring& key, const wchar_t* name, 
     RegCloseKey(h);
 }
 
-std::wstring sendToShortcut() {
+// (`name`: the shortcut's file name, the label Send To shows; AirLink.lnk was the one before
+// the app was called Konrul, removed as the new one is made.)
+std::wstring sendToShortcut(const wchar_t* name = L"Konrul.lnk") {
     PWSTR folder = nullptr;
     std::wstring path;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SendTo, 0, nullptr, &folder))) path = std::wstring(folder) + L"\\AirLink.lnk";
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SendTo, 0, nullptr, &folder))) path = std::wstring(folder) + L"\\" + name;
     CoTaskMemFree(folder);
     return path;
 }
@@ -640,7 +642,7 @@ std::wstring sendToShortcut() {
 // Per user (HKCU, the user's own Send To folder): no administrator needed. Kept up to date with
 // where this .exe is, every start.
 void registerShell() {
-    std::string labelText = tr("AirLink ile gönder");
+    std::string labelText = tr("Konrul ile gönder");
     std::wstring label = std::filesystem::path(std::u8string(labelText.begin(), labelText.end())).wstring();
     wchar_t exe[MAX_PATH];
     if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
@@ -653,7 +655,7 @@ void registerShell() {
     }
     // "AirLink'ten yapıştır": on a folder's or the desktop's empty space (%V: the folder shown) and
     // on a folder.
-    std::string pasteText = tr("AirLink'ten yapıştır");
+    std::string pasteText = tr("Konrul'dan yapıştır");
     std::wstring pasteLabel = std::filesystem::path(std::u8string(pasteText.begin(), pasteText.end())).wstring();
     for (auto [type, arg] : {std::pair{L"Directory\\Background", L"%V"}, std::pair{L"DesktopBackground", L"%V"}, std::pair{L"Directory", L"%1"}}) {
         std::wstring key = std::wstring(L"Software\\Classes\\") + type + L"\\shell\\AirLinkPaste";
@@ -662,6 +664,7 @@ void registerShell() {
         setRegistryString(HKEY_CURRENT_USER, key + L"\\command", nullptr, L"\"" + std::wstring(exe) + L"\" --paste-here \"" + arg + L"\"");
     }
     // Send To gives all the selected files to one launch.
+    if (std::wstring old = sendToShortcut(L"AirLink.lnk"); !old.empty()) DeleteFileW(old.c_str());
     std::wstring link = sendToShortcut();
     if (link.empty() || FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return;
     IShellLinkW* shell = nullptr;
@@ -739,7 +742,8 @@ void unregisterShell() {
         RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + type + L"\\shell\\AirLink").c_str());
     for (const wchar_t* type : {L"Directory\\Background", L"DesktopBackground", L"Directory"})
         RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + type + L"\\shell\\AirLinkPaste").c_str());
-    if (std::wstring link = sendToShortcut(); !link.empty()) DeleteFileW(link.c_str());
+    for (const wchar_t* name : {L"Konrul.lnk", L"AirLink.lnk"})
+        if (std::wstring link = sendToShortcut(name); !link.empty()) DeleteFileW(link.c_str());
 }
 
 }  // namespace
@@ -867,7 +871,7 @@ void setStartAtLogin(bool on) {
     std::ofstream out(file, std::ios::trunc);
     out << "[Desktop Entry]\n"
            "Type=Application\n"
-           "Name=AirLink\n"
+           "Name=Konrul\n"
            "Comment=Cihazlar arası bağlantı\n"
            "Exec=" << command << " --background\n"
            "Icon=airlink\n"
@@ -1047,8 +1051,8 @@ std::string qtName(int code) {
 const char* kKdeComponent = "dev.airlink.AirLink.paste.desktop";
 // kglobalaccel's action id for one of AirLink's: [component, action, the names shown].
 std::string kdeActionId(const std::string& id) {
-    if (id == "paste-text") return std::string("['") + kKdeComponent + "','pasteText','AirLink','" + tr("Son gelen metni yapıştır") + "']";
-    if (id == "copy-files") return std::string("['") + kKdeComponent + "','copyFiles','AirLink','" + tr("Seçili dosyaları kopyala") + "']";
+    if (id == "paste-text") return std::string("['") + kKdeComponent + "','pasteText','Konrul','" + tr("Son gelen metni yapıştır") + "']";
+    if (id == "copy-files") return std::string("['") + kKdeComponent + "','copyFiles','Konrul','" + tr("Seçili dosyaları kopyala") + "']";
     return {};
 }
 std::vector<std::string> kga(const std::string& method) {
@@ -1083,7 +1087,7 @@ void ensureKdeDesktopFile() {
     std::string bin(exe, size_t(n));
     if (const char* image = std::getenv("APPIMAGE")) bin = image;
     std::filesystem::create_directories(data + "/kglobalaccel", ec);
-    std::ofstream(path) << "[Desktop Entry]\nType=Application\nName=AirLink\nIcon=airlink\nExec=\"" << bin
+    std::ofstream(path) << "[Desktop Entry]\nType=Application\nName=Konrul\nIcon=airlink\nExec=\"" << bin
                         << "\"\nNoDisplay=true\nActions=pasteText;copyFiles\n\n[Desktop Action pasteText]\nName=Paste the text that came last\n"
                         << "Name[tr]=Son gelen metni yapıştır\nExec=\"" << bin << "\" --paste-text\nX-KDE-Shortcuts=Ctrl+Alt+V\n\n"
                         << "[Desktop Action copyFiles]\nName=Copy the selected files\nName[tr]=Seçili dosyaları kopyala\nExec=\"" << bin
@@ -1576,7 +1580,7 @@ void notifyReceived(const std::string& from, const std::vector<std::string>& fil
     // notify-send waits for the user's choice and prints it: open the file or its folder.
     std::string openLabel = tr("Aç"), folderLabel = tr("Klasörde göster");
     std::thread([title, body, first, openLabel, folderLabel] {
-        std::vector<std::string> argv = {"notify-send", "--app-name=AirLink", "--icon=airlink", title, body};
+        std::vector<std::string> argv = {"notify-send", "--app-name=Konrul", "--icon=airlink", title, body};
         if (!first.empty()) {
             argv.push_back("--action=open=" + openLabel);
             argv.push_back("--action=folder=" + folderLabel);
@@ -1627,7 +1631,7 @@ namespace {
 // for "yes", `answer(false)` for "no"; nothing when it is closed. On a thread of its own.
 void askInNotification(const std::string& title, const std::string& text, const std::string& yes, const std::string& no,
                        std::function<void(bool)> answer) {
-    std::vector<std::string> argv = {"notify-send", "--app-name=AirLink", "--icon=airlink", "--urgency=normal",
+    std::vector<std::string> argv = {"notify-send", "--app-name=Konrul", "--icon=airlink", "--urgency=normal",
                                      "--action=yes=" + yes, "--action=no=" + no, title, text};
     std::thread([answer = std::move(answer), argv]() mutable {
         std::vector<char*> args;
@@ -1671,7 +1675,7 @@ void askFileOffer(const std::string& title, const std::string& text, std::functi
     // (the tray icon's notifications have no buttons: answered in the panel or the window)
     (void)answer;
     std::lock_guard lock(trayNotificationsMutex);
-    trayNotifications.emplace_back(title, text + "\n" + tr("Kabul etmek için AirLink simgesine tıklayın."));
+    trayNotifications.emplace_back(title, text + "\n" + tr("Kabul etmek için Konrul simgesine tıklayın."));
 #else
     (void)title, (void)text, (void)answer;
 #endif
@@ -1683,7 +1687,7 @@ void askAppAccess(uint64_t, const std::string& title, const std::string& text, s
 #elif defined(_WIN32)
     (void)answer;
     std::lock_guard lock(trayNotificationsMutex);
-    trayNotifications.emplace_back(title, tr("Yanıt vermek için AirLink simgesine tıklayın."));
+    trayNotifications.emplace_back(title, tr("Yanıt vermek için Konrul simgesine tıklayın."));
     (void)text;
 #else
     (void)title, (void)text, (void)answer;
@@ -1698,7 +1702,7 @@ void showDesktopNotification(const std::string& title, const std::string& body) 
     std::string t = title, b = body;
     std::thread([t, b] {
         pid_t pid = 0;
-        const char* args[] = {"notify-send", "--app-name=AirLink", "--icon=airlink", t.c_str(), b.c_str(), nullptr};
+        const char* args[] = {"notify-send", "--app-name=Konrul", "--icon=airlink", t.c_str(), b.c_str(), nullptr};
         if (posix_spawnp(&pid, "notify-send", nullptr, nullptr, const_cast<char* const*>(args), environ) == 0)
             waitpid(pid, nullptr, 0);
     }).detach();
@@ -1895,11 +1899,11 @@ std::string makePhoneAppShortcut(const std::string& label, const std::string& co
     std::string command;
     if (const char* flatpak = std::getenv("FLATPAK_ID")) command = std::string("flatpak run ") + flatpak;
     else if (std::string bin = hostBinary(); !bin.empty()) command = execArg(bin);
-    else return tr("AirLink'in yeri bulunamadı");
+    else return tr("Konrul'un yeri bulunamadı");
     std::string entry = "[Desktop Entry]\n"
                         "Type=Application\n"
                         "Name=" + entryValue(label) + "\n"
-                        "Comment=" + entryValue(trf("Telefondaki {}, AirLink ile kendi penceresinde", label)) + "\n"
+                        "Comment=" + entryValue(trf("Telefondaki {}, Konrul ile kendi penceresinde", label)) + "\n"
                         "Exec=" + command + " --phone-app " + execArg(component) + " " + execArg(label) + "\n" +
                         (iconPng.empty() ? std::string("Icon=airlink\n") : "Icon=" + icon.string() + "\n") +
                         "Terminal=false\n"
@@ -1955,7 +1959,7 @@ std::string makePhoneAppShortcut(const std::string& label, const std::string& co
     std::error_code ec;
     std::filesystem::create_directories(link.parent_path(), ec);
     wchar_t exe[MAX_PATH];
-    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return tr("AirLink'in yeri bulunamadı");
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return tr("Konrul'un yeri bulunamadı");
     std::wstring args = L"--phone-app \"" + pathOf(component).wstring() + L"\" \"" + name + L"\"";
     bool initialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
     bool saved = false;
@@ -1986,7 +1990,7 @@ std::string makePhoneAppShortcut(const std::string&, const std::string&, const s
 // ---- Updates --------------------------------------------------------------------------------
 
 void notifyUpdate(const std::string& version) {
-    std::string title = trf("AirLink {} çıktı", version), body = tr("AirLink'in Ayarlar'ından güncelleyebilirsiniz.");
+    std::string title = trf("Konrul {} çıktı", version), body = tr("Konrul'un Ayarlar'ından güncelleyebilirsiniz.");
 #if defined(_WIN32)
     std::lock_guard lock(trayNotificationsMutex);
     trayNotifications.emplace_back(title, body);
@@ -2298,7 +2302,7 @@ void runNoteJob(const NoteJob& job) {
         gdbusOutput(argv);
         return;
     }
-    argv.insert(argv.end(), {"org.freedesktop.Notifications.Notify", "AirLink", std::to_string(id)});
+    argv.insert(argv.end(), {"org.freedesktop.Notifications.Notify", "Konrul", std::to_string(id)});
     argv.insert(argv.end(), job.notify.begin(), job.notify.end());
     std::string reply = gdbusOutput(argv);  // "(uint32 42,)"
     auto at = reply.find("uint32 ");

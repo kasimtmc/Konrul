@@ -172,7 +172,7 @@ fun CallScreen(app: App, call: ActiveCall, onMinimize: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(12.dp))
         if (!call.fullControl) {
-            Text(tr("Bekletme ve tuş takımı için telefonda AirLink'in arama yardımcısı olarak bağlanması gerekiyor."),
+            Text(tr("Bekletme ve tuş takımı için telefonda Konrul'un arama yardımcısı olarak bağlanması gerekiyor."),
                  style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
                  modifier = Modifier.padding(horizontal = 24.dp))
         }
