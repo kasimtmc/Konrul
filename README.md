@@ -7,7 +7,7 @@
   No account, no cloud: devices find each other, pair once with a six-digit code, and talk directly over an encrypted connection.
 </p>
 <p align="center">
-  <a href="https://github.com/kasimtmc/AirLink/releases/latest"><img src="https://img.shields.io/github/v/release/kasimtmc/AirLink?label=download&color=4f46e5" alt="Download"></a>
+  <a href="https://github.com/kasimtmc/Konrul/releases/latest"><img src="https://img.shields.io/github/v/release/kasimtmc/Konrul?label=download&color=4f46e5" alt="Download"></a>
   <img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20Android-555" alt="Linux, Windows, Android">
   <a href="https://plyground.org/airlink/"><img src="https://img.shields.io/badge/website-plyground.org%2Fairlink-555" alt="Website"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Sustainable%20Use%201.0-555" alt="License"></a>
@@ -207,7 +207,7 @@ Devices find each other with mDNS. You pair two devices once by comparing a 6-di
 
 ## Download
 
-Builds for Linux (AppImage, .deb, Flatpak, tar.gz), Windows (installer, portable zip) and Android (APK) are on the [Releases](https://github.com/kasimtmc/AirLink/releases) page.
+Builds for Linux (AppImage, .deb, Flatpak, tar.gz), Windows (installer, portable zip) and Android (APK) are on the [Releases](https://github.com/kasimtmc/Konrul/releases) page.
 
 **Windows 11's new right-click menu.** For **Send with Konrul** and **Paste from Konrul** to show in Windows 11's new menu, Konrul registers a small package signed with Konrul's own certificate (`CN=AirLink`, SHA-1 thumbprint `EFD7E178E14AB8275F8C3FB1553C53BD033464FD`; the public certificate is [`app/packaging/windows/shell/airlink-sign.cer`](app/packaging/windows/shell/airlink-sign.cer)). Windows installs such a package only when it trusts its certificate, so the installer asks first: if you say yes, it adds the certificate to the computer's **Trusted People** store, which needs administrator permission once. That store only lets packages signed with it install; it is not a root certificate and grants trust to nothing else. If you say no, nothing else changes: the entries stay in the classic menu (**Show more options**), and they show in the new menu too when Developer Mode is on. To decide again later, run the installer again; to take the trust back, remove "AirLink" (the certificate's name) from Trusted People in `certlm.msc`.
 

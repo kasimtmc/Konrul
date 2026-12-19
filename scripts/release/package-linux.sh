@@ -115,7 +115,7 @@ Depends: $depends
 Recommends: bluez, pulseaudio-utils, libnotify-bin
 Section: net
 Priority: optional
-Homepage: https://github.com/kasimtmc/AirLink
+Homepage: https://github.com/kasimtmc/Konrul
 Description: Konrul: seamless link between Linux, Windows and Android devices
  Files, clipboard, notifications, SMS, calls, phone screen and phone audio
  between paired devices on your own network, with no account and no cloud.
@@ -142,7 +142,7 @@ desktop_entry airlink > "$stage/com.plyg.AirLink.desktop"
 export APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 LINUXDEPLOY_OUTPUT_VERSION="$version" NO_STRIP=1
 # Update information: AppImageUpdate and the like fetch the latest GitHub release's AppImage, only
 # the changed parts, with the .zsync file published next to it.
-export LDAI_UPDATE_INFORMATION="gh-releases-zsync|kasimtmc|AirLink|latest|AirLink-*-x86_64.AppImage.zsync"
+export LDAI_UPDATE_INFORMATION="gh-releases-zsync|kasimtmc|Konrul|latest|AirLink-*-x86_64.AppImage.zsync"
 (cd "$dist" && "$linuxdeploy" --appdir "$appdir" \
     --executable "$appdir/usr/bin/airlink" \
     --desktop-file "$stage/com.plyg.AirLink.desktop" \

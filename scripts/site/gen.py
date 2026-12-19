@@ -112,10 +112,10 @@ TEXT = {
   dl=[("Linux", "AppImage, .deb, Flatpak, tar.gz, and a KDE Plasma panel widget."), ("Windows", "Per-user installer or a portable zip; Windows 10 1709 and later."), ("Android", "APK for Android 7.0 and later, 64-bit ARM.")],
   dl_btn="Get it",
   priv_h="Private by design", priv_p="There is no Konrul account and no Konrul server. Devices talk to each other directly, over QUIC with mutual TLS, after you compare a code on both screens once. When you connect a cloud drive, you sign in to its provider in your browser, and Konrul talks to the provider directly from your computer. See the <a href=\"privacy.html\">privacy policy</a> for exactly what is used and where it is kept.",
-  nav=[("https://github.com/kasimtmc/AirLink","GitHub")], legal=[("privacy.html","Privacy"),("terms.html","Terms of use")],
+  nav=[("https://github.com/kasimtmc/Konrul","GitHub")], legal=[("privacy.html","Privacy"),("terms.html","Terms of use")],
   langs='<span class="lang"><a href="tr/" hreflang="tr" lang="tr">TR</a><span aria-current="true">EN</span></span>',
   alt_link='<link rel="alternate" hreflang="tr" href="https://plyground.org/airlink/tr/">',
-  base="", footer='Questions and problems: <a href="https://github.com/kasimtmc/AirLink/issues">GitHub issues</a>.',
+  base="", footer='Questions and problems: <a href="https://github.com/kasimtmc/Konrul/issues">GitHub issues</a>.',
   verify=True),
 "tr": dict(lang="tr", title="Konrul: cihazlarınız, kendi ağınızda birbirine bağlı",
   desc="Konrul, Linux, Windows ve Android cihazlarınızı kendi ağınızda birbirine bağlar: dosyalar, pano, bildirimler, SMS, aramalar, telefonun ekranı ve dosyaları, oyun kumandası ve bulut sürücüleriniz.",
@@ -129,10 +129,10 @@ TEXT = {
   dl=[("Linux", "AppImage, .deb, Flatpak, tar.gz ve KDE Plasma panel bileşeni."), ("Windows", "Kullanıcıya özel kurulum ya da taşınabilir zip; Windows 10 1709 ve sonrası."), ("Android", "Android 7.0 ve sonrası için APK, 64 bit ARM.")],
   dl_btn="İndir",
   priv_h="Gizlilik baştan", priv_p="Konrul hesabı da Konrul sunucusu da yok. Cihazlar, iki ekrandaki kodu bir kez karşılaştırdıktan sonra birbiriyle QUIC ve karşılıklı TLS üzerinden doğrudan konuşur. Bir bulut sürücüsü bağladığınızda sağlayıcısına tarayıcınızda giriş yaparsınız ve Konrul sağlayıcıyla bilgisayarınızdan doğrudan konuşur. Neyin kullanıldığı ve nerede tutulduğu için <a href=\"privacy.html\">gizlilik politikasına</a> bakın.",
-  nav=[("https://github.com/kasimtmc/AirLink","GitHub")], legal=[("privacy.html","Gizlilik"),("terms.html","Kullanım koşulları")],
+  nav=[("https://github.com/kasimtmc/Konrul","GitHub")], legal=[("privacy.html","Gizlilik"),("terms.html","Kullanım koşulları")],
   langs='<span class="lang"><span aria-current="true">TR</span><a href="../" hreflang="en" lang="en">EN</a></span>',
   alt_link='<link rel="alternate" hreflang="en" href="https://plyground.org/airlink/">',
-  base="../", footer='Sorular ve sorunlar: <a href="https://github.com/kasimtmc/AirLink/issues">GitHub issues</a>.',
+  base="../", footer='Sorular ve sorunlar: <a href="https://github.com/kasimtmc/Konrul/issues">GitHub issues</a>.',
   verify=False),
 }
 
@@ -156,7 +156,7 @@ def page(l):
         panels.append(f'<section role="tabpanel" id="panel-{fid}" aria-labelledby="tab-{fid}"{"" if i == 0 else " data-hidden"}><h3>{E(name)}</h3><ul>{items}</ul>{shots_html}</section>')
     nav = "".join(f'<a href="{h}">{E(n)}</a>' for h, n in t["nav"])
     legal = "".join(f'<a href="{h}">{E(n)}</a>' for h, n in t["legal"])
-    dl = "".join(f'<div class="card dl"><h3>{E(n)}</h3><p class="muted">{E(d)}</p><a class="button small" href="https://github.com/kasimtmc/AirLink/releases/latest">{E(t["dl_btn"])}</a></div>' for n, d in t["dl"])
+    dl = "".join(f'<div class="card dl"><h3>{E(n)}</h3><p class="muted">{E(d)}</p><a class="button small" href="https://github.com/kasimtmc/Konrul/releases/latest">{E(t["dl_btn"])}</a></div>' for n, d in t["dl"])
     verify = '<meta name="google-site-verification" content="EHUhyK-PRJKl9oYu0aVgtu7p2Ldi9YAgEZjDlaywebY">\n' if t["verify"] else ""
     return f'''<!doctype html>
 <html lang="{t["lang"]}">
@@ -180,7 +180,7 @@ def page(l):
   <section class="hero">
     <h1>{E(t["h1"])}</h1>
     <p class="muted lead">{E(t["lead"])}</p>
-    <p class="actions"><a class="button" href="https://github.com/kasimtmc/AirLink/releases/latest">{E(t["download"])}</a><a class="button ghost" href="https://github.com/kasimtmc/AirLink">{E(t["source"])}</a></p>
+    <p class="actions"><a class="button" href="https://github.com/kasimtmc/Konrul/releases/latest">{E(t["download"])}</a><a class="button ghost" href="https://github.com/kasimtmc/Konrul">{E(t["source"])}</a></p>
     <img class="hero-shot" src="{b}img/devices.webp" alt="{E(t["hero_alt"])}">
   </section>
 

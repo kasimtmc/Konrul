@@ -324,7 +324,7 @@ inline std::vector<WhatsNewItem> whatsNewItems() {
     return items;
 }
 inline void openReleaseNotes() {
-    airlink::platform::openUrl(std::string("https://github.com/kasimtmc/AirLink/releases/tag/v") + AIRLINK_VERSION);
+    airlink::platform::openUrl(std::string("https://github.com/kasimtmc/Konrul/releases/tag/v") + AIRLINK_VERSION);
 }
 
 inline void requestBatteryExemption() { airlink::platform::requestBatteryExemption(); }

@@ -8,7 +8,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GITHUB = "https://github.com/kasimtmc/AirLink/blob/main/docs/"
+GITHUB = "https://github.com/kasimtmc/Konrul/blob/main/docs/"
 
 
 def inline(text, lang):
@@ -141,7 +141,7 @@ def page(lang):
 <header>
   <img src="{up}airlink.svg" alt="">
   <a href="./">Konrul</a>
-  <nav><a href="https://github.com/kasimtmc/AirLink/tree/main/docs/api">GitHub</a><span class="lang">{switch}</span></nav>
+  <nav><a href="https://github.com/kasimtmc/Konrul/tree/main/docs/api">GitHub</a><span class="lang">{switch}</span></nav>
 </header>
 <main class="doc">
 <!-- Made from docs/api/{src.name} by scripts/site/api_pages.py: edit that, not this. -->

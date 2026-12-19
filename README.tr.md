@@ -7,7 +7,7 @@
   Hesap yok, bizim bir bulutumuz yok: cihazlar birbirini bulur, altı haneli bir kodla bir kez eşleşir ve şifreli bir bağlantıyla doğrudan konuşur.
 </p>
 <p align="center">
-  <a href="https://github.com/kasimtmc/AirLink/releases/latest"><img src="https://img.shields.io/github/v/release/kasimtmc/AirLink?label=indir&color=4f46e5" alt="İndir"></a>
+  <a href="https://github.com/kasimtmc/Konrul/releases/latest"><img src="https://img.shields.io/github/v/release/kasimtmc/Konrul?label=indir&color=4f46e5" alt="İndir"></a>
   <img src="https://img.shields.io/badge/platformlar-Linux%20%C2%B7%20Windows%20%C2%B7%20Android-555" alt="Linux, Windows, Android">
   <a href="https://plyground.org/airlink/tr/"><img src="https://img.shields.io/badge/site-plyground.org%2Fairlink-555" alt="Site"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-Sustainable%20Use%201.0-555" alt="Lisans"></a>
@@ -202,7 +202,7 @@ Cihazlar birbirini mDNS ile bulur. İki cihazı, iki ekranda da görünen 6 hane
 
 ## İndirme
 
-Linux (AppImage, .deb, Flatpak, tar.gz), Windows (kurulum dosyası, taşınabilir zip) ve Android (APK) derlemeleri [Sürümler](https://github.com/kasimtmc/AirLink/releases) sayfasındadır.
+Linux (AppImage, .deb, Flatpak, tar.gz), Windows (kurulum dosyası, taşınabilir zip) ve Android (APK) derlemeleri [Sürümler](https://github.com/kasimtmc/Konrul/releases) sayfasındadır.
 
 **Windows 11'in yeni sağ tık menüsü.** **Konrul ile gönder** ve **Konrul'dan yapıştır**'ın Windows 11'in yeni menüsünde görünmesi için Konrul, kendi sertifikasıyla imzalanmış küçük bir paket kaydeder (`CN=AirLink`, SHA-1 parmak izi `EFD7E178E14AB8275F8C3FB1553C53BD033464FD`; açık sertifika [`app/packaging/windows/shell/airlink-sign.cer`](app/packaging/windows/shell/airlink-sign.cer)). Windows böyle bir paketi ancak sertifikasına güveniyorsa kurar; bu yüzden kurulum önce sorar. Evet derseniz sertifikayı bilgisayarın **Güvenilir Kişiler** deposuna ekler; bunun için bir kez yönetici izni gerekir. Bu depo yalnızca onunla imzalanmış paketlerin kurulmasına izin verir; kök sertifika değildir, başka hiçbir şeye güven vermez. Hayır derseniz başka bir şey değişmez: girişler klasik menüde (**Diğer seçenekleri göster**) kalır, Geliştirici Modu açıksa yeni menüde de görünür. Sonra yeniden karar vermek için kurulumu yeniden çalıştırın; güveni geri almak için `certlm.msc`'de Güvenilir Kişiler'den "AirLink" sertifikasını silin.
 

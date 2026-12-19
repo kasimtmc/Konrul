@@ -1,4 +1,4 @@
-//! Updates: the latest AirLink release on GitHub (kasimtmc/AirLink), and its files downloaded
+//! Updates: the latest AirLink release on GitHub (kasimtmc/Konrul), and its files downloaded
 //! with their SHA-256 checked against the release's SHA256SUMS. What to do with a file (replace
 //! the AppImage, run the installer, open the APK...) is the app's: see `airlink_update_*` in
 //! airlink.h.
@@ -17,7 +17,7 @@ use tokio::io::AsyncWriteExt;
 
 use crate::{AirlinkNode, guard, node_ref, read_str};
 
-const LATEST: &str = "https://api.github.com/repos/kasimtmc/AirLink/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/kasimtmc/Konrul/releases/latest";
 
 #[derive(Serialize)]
 struct Release {
