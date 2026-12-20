@@ -65,7 +65,7 @@ bool plygroundProgram(std::string name) {
     for (char& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
     if (name.ends_with(".exe")) name.resize(name.size() - 4);
     if (name.starts_with("plyground-")) name = name.substr(10);
-    return name == "sergi" || name == "gallery" || name == "raf" || name == "player";
+    return name == "sergi" || name == "raf" || name == "tini";
 }
 std::string baseName(const std::string& path) {
     size_t slash = path.find_last_of("/\\");

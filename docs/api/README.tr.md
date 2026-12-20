@@ -76,9 +76,9 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scop
 
 Bir uygulama Konrul'u kullanmadan önce Konrul kullanıcıya sorar.
 
-- **plyGround'un kendi uygulamaları** (Galeri, Dosya Yöneticisi, Oynatıcı) izin gerektirmez.
+- **plyGround'un kendi uygulamaları** (Sergi, Raf, Tını) izin gerektirmez.
   - Android'de bunlar Konrul'un anahtarıyla imzalanmış uygulamalardır.
-  - Bilgisayarda Konrul onları program adlarından tanır (`gallery`, `sergi`, `raf`, `player`; başında `plyground-` olabilir).
+  - Bilgisayarda Konrul onları program adlarından tanır (`sergi`, `raf`, `tini`; başında `plyground-` olabilir).
 - **Diğer her uygulama** API'yi ancak şu iki koşul birlikte sağlanırsa kullanabilir:
   1. Kullanıcı **Ayarlar → Diğer uygulamalar → Diğer uygulamalar Konrul'u kullanabilsin** anahtarını açmıştır. Bu anahtar varsayılan olarak kapalıdır; kapalıyken her istek `apps_disabled` yanıtını alır.
   2. Kullanıcı o uygulamaya izin vermiştir. Uygulama ilk kez bir şey istediğinde Konrul **İzin ver** ve **Reddet** düğmeleriyle sorar: penceresinde, tepsi panelinde ve bir bildirimde.

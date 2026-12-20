@@ -65,7 +65,7 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
-    <!-- plyGround's own apps (Gallery, later Player and File Manager), signed with AirLink's key:
+    <!-- plyGround's own apps (Sergi, Raf and Tını), signed with AirLink's key:
          their "Send to computer", AirLink's computers, and what they show when the phone is flung
          (AirLinkApi.kt). No other app gets it. -->
     <permission

@@ -15,11 +15,11 @@ import android.os.Vibrator
 import android.view.WindowManager
 
 /**
- * AirLink for plyGround's own apps (Gallery, later Player and File Manager): their "Send to
+ * AirLink for plyGround's own apps (Sergi, Raf and Tını): their "Send to
  * computer", what they read about AirLink's computers, and what they show when the phone is
  * flung. Guarded by the signature permission com.plyg.permission.AIRLINK_API: only apps signed
  * with AirLink's key reach it. Nothing here changes how AirLink works with any other app.
- * The contract: Gallery's docs/airlink-contract.md (v1, with §3a's progress: api_version 2).
+ * The contract: Sergi's docs/airlink-contract.md (v1, with §3a's progress: api_version 2).
  */
 object AirLinkApi {
     const val VERSION = 5
@@ -39,7 +39,7 @@ object AirLinkApi {
     private const val KEEP_ENDED_MS = 60_000L
 
     /** plyGround's apps that tell AirLink what they show (`content://<package>.airlink/shown`). */
-    val APPS = setOf("com.plyg.sergi", "com.plyg.raf")
+    val APPS = setOf("com.plyg.sergi", "com.plyg.raf", "com.plyg.tini")
 
     class Device(val id: String, val name: String, val platform: String, val online: Boolean, val takesFling: Boolean)
 

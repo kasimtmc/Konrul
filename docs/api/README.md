@@ -76,9 +76,9 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes"
 
 Konrul asks the user before an app can use it.
 
-- **plyGround's own apps** (Gallery, File Manager, Player) need no permission.
+- **plyGround's own apps** (Sergi, Raf, Tını) need no permission.
   - On Android, they are the apps signed with Konrul's key.
-  - On a computer, Konrul recognizes them by their program name (`gallery`, `sergi`, `raf`, `player`, optionally with a `plyground-` prefix).
+  - On a computer, Konrul recognizes them by their program name (`sergi`, `raf`, `tini`, optionally with a `plyground-` prefix).
 - **Every other app** can use the API only if both of these are true:
   1. The user turned on **Settings → Other apps → Let other apps use Konrul**. It is off by default. While it is off, every request answers `apps_disabled`.
   2. The user allowed that app. Konrul asks the first time the app needs something, with **Allow** and **Decline**, in its window, its tray panel and a notification.
