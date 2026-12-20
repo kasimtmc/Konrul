@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A debug build (com.plyg.airlink.debug) uses plyGround's API permission but does not declare it:
+     a Konrul from Google Play or GitHub (release key) on the same phone already does, and two apps
+     signed with different keys may not declare the same permission. Gallery and File Manager
+     builds signed with the debug key declare it too, so this build and theirs still reach each other. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <permission android:name="com.plyg.permission.AIRLINK_API" tools:node="remove" />
+</manifest>

@@ -69,9 +69,9 @@
          their "Send to computer", AirLink's computers, and what they show when the phone is flung
          (AirLinkApi.kt). No other app gets it. -->
     <permission
-        android:name="${apiPermission}"
+        android:name="com.plyg.permission.AIRLINK_API"
         android:protectionLevel="signature" />
-    <uses-permission android:name="${apiPermission}" />
+    <uses-permission android:name="com.plyg.permission.AIRLINK_API" />
 
     <!-- Advanced mode: the computer lists this phone's apps (Android 11+ package visibility) -->
     <queries>
@@ -135,7 +135,7 @@
         <activity
             android:name=".AirLinkApiSendActivity"
             android:exported="true"
-            android:permission="${apiPermission}"
+            android:permission="com.plyg.permission.AIRLINK_API"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -149,7 +149,7 @@
         <activity
             android:name=".AirLinkApiCancelActivity"
             android:exported="true"
-            android:permission="${apiPermission}"
+            android:permission="com.plyg.permission.AIRLINK_API"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">

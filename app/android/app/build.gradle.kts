@@ -74,14 +74,12 @@ android {
     }
 
     buildTypes {
-        // A debug build sits beside the installed copy: com.plyg.airlink.debug, with its own API
-        // permission (AirLinkApi.permission).
+        // A debug build sits beside the installed copy: com.plyg.airlink.debug (its API permission:
+        // src/debug/AndroidManifest.xml).
         getByName("debug") {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["apiPermission"] = "com.plyg.permission.AIRLINK_API_DEBUG"
         }
         getByName("release") {
-            manifestPlaceholders["apiPermission"] = "com.plyg.permission.AIRLINK_API"
             // The native side reaches Kotlin classes and methods by name (JNI): no shrinking.
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")

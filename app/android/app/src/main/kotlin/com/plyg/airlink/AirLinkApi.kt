@@ -25,10 +25,8 @@ object AirLinkApi {
     const val VERSION = 5
     /** The provider's authority: com.plyg.airlink.api (a debug build's: com.plyg.airlink.debug.api). */
     fun authority(context: Context) = context.packageName + ".api"
-    /** The signature permission: com.plyg.permission.AIRLINK_API (a debug build's: ..._DEBUG, as two
-     *  apps signed with different keys may not declare the same one). */
-    fun permission(context: Context) =
-        "com.plyg.permission.AIRLINK_API" + if (context.packageName.endsWith(".debug")) "_DEBUG" else ""
+    /** The signature permission (a debug build uses it without declaring it: src/debug/AndroidManifest.xml). */
+    const val PERMISSION = "com.plyg.permission.AIRLINK_API"
     const val ACTION_SEND = "com.plyg.airlink.action.SEND_TO_DEVICE"
     const val EXTRA_DEVICE_ID = "com.plyg.airlink.extra.DEVICE_ID"
     const val EXTRA_FROM_FLING = "com.plyg.airlink.extra.FROM_FLING"
@@ -171,7 +169,7 @@ class AirLinkApiProvider : ContentProvider() {
             // plyGround's apps (signed with AirLink's key) may do everything; any other app only what
             // the user allowed it (AirLink asks, the first time: app_state.cpp's apiRequest).
             val uid = android.os.Binder.getCallingUid()
-            val plyground = context.checkCallingPermission(AirLinkApi.permission(context)) ==
+            val plyground = context.checkCallingPermission(AirLinkApi.PERMISSION) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             val pm = context.packageManager
             val pkg = pm.getPackagesForUid(uid)?.firstOrNull().orEmpty()
@@ -189,7 +187,7 @@ class AirLinkApiProvider : ContentProvider() {
                        sortOrder: String?): Cursor? {
         val context = context ?: return null
         // (the queries are plyGround's apps' only, as before; other apps use call("request"))
-        if (context.checkCallingPermission(AirLinkApi.permission(context)) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        if (context.checkCallingPermission(AirLinkApi.PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             throw SecurityException("AirLink's queries are for plyGround's apps; use call(\"request\") (docs/api)")
         return when (uri.pathSegments.firstOrNull()) {
             "status" -> MatrixCursor(arrayOf("api_version", "fling_enabled", "fling_target")).apply {
