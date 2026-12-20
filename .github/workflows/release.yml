@@ -52,6 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: linux
+          retention-days: 7
           path: |
             AirLink/dist/*.tar.gz
             AirLink/dist/*.deb
@@ -84,7 +85,7 @@ jobs:
             app/packaging/linux/flatpak/com.plyg.AirLink.yml
           flatpak build-bundle "$HOME/fp/repo" "AirLink-${{ steps.version.outputs.version }}-x86_64.flatpak" com.plyg.AirLink
       - uses: actions/upload-artifact@v7
-        with: { name: flatpak, path: '*.flatpak' }
+        with: { name: flatpak, path: '*.flatpak', retention-days: 7 }
 
   windows:
     # Ubuntu's MinGW is GCC 13, which Kompoz doesn't build with: Arch's is current.
@@ -108,7 +109,7 @@ jobs:
       - name: Build
         run: AirLink/scripts/release/build-windows.sh
       - uses: actions/upload-artifact@v7
-        with: { name: windows-build, path: AirLink/dist/*.zip }
+        with: { name: windows-build, path: AirLink/dist/*.zip, retention-days: 7 }
 
   windows-shell:
     # Windows 11's new right-click menu: its sparse package (the manifest and logos; the DLL stays
@@ -148,7 +149,7 @@ jobs:
             Remove-Item -Force $pfx
           }
       - uses: actions/upload-artifact@v7
-        with: { name: windows-shell, path: dist/airlink-shell.msix, if-no-files-found: ignore }
+        with: { name: windows-shell, path: dist/airlink-shell.msix, if-no-files-found: ignore, retention-days: 7 }
 
   windows-installer:
     needs: [windows, windows-shell]
@@ -167,6 +168,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows
+          retention-days: 7
           path: |
             dist/*.zip
             dist/*-setup.exe
@@ -220,10 +222,10 @@ jobs:
           esac
           cp app/build/outputs/bundle/playRelease/*.aab "../../play/AirLink-$version-play.aab"
       - uses: actions/upload-artifact@v7
-        with: { name: android, path: AirLink/dist/*.apk }
+        with: { name: android, path: AirLink/dist/*.apk, retention-days: 7 }
       # (for the Play Console, not the GitHub release)
       - uses: actions/upload-artifact@v7
-        with: { name: android-play, path: AirLink/play/*.aab }
+        with: { name: android-play, path: AirLink/play/*.aab, retention-days: 7 }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
