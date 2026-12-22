@@ -492,6 +492,7 @@ public:
     // The tray panel asked for from outside (the Plasma panel widget): a new serial each time.
     struct PanelRequest { int serial = 0, x = 0, y = 0; bool operator==(const PanelRequest&) const = default; };
     PanelRequest panelRequest() const;
+    int showRequest() const;  // counts the window's requests (the app started again while it runs)
     void requestPhoneMedia() const;
     void phoneMediaControl(const std::string& action) const;  // play, pause, toggle, next, previous
     // This device's clipboard as the UI reads it (about once a second): a change goes to the

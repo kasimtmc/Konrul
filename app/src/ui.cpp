@@ -118,6 +118,11 @@ fun AirLinkTray(app: App) {
         Separator()
         Item(tr("Çık"), onClick = { exitApplication() })
     }
+    // The app started again (its menu entry, a shortcut) while it runs: its window comes back.
+    val show = app.showRequest()
+    LaunchedEffect(show) {
+        if (show > 0) setAppWindowVisible(true)
+    }
     // The Plasma panel widget's click (`airlink --panel X Y`): the panel at that point, as a tray click.
     val request = app.panelRequest()
     LaunchedEffect(request.serial) {

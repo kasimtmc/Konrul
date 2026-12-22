@@ -49,6 +49,9 @@ void setShareHandler(std::function<void(std::vector<std::string>)> handler);
 // `airlink --panel X Y` (the Plasma panel widget's click, at that screen point): the tray panel
 // asked for there, taken once by the app's loop. Linux desktops only; none elsewhere.
 std::optional<std::pair<int, int>> takePanelRequest();
+// The app started again with nothing to hand over (its menu entry, a shortcut) while it runs: its
+// window is asked for, taken once by the app's loop. Computers only.
+bool takeShowRequest();
 // `airlink --phone-app COMPONENT LABEL` (a phone app's shortcut): the apps to open, each in its
 // own window, taken once by the app's loop (component, label). Computers only.
 std::vector<std::pair<std::string, std::string>> takePhoneAppRequests();

@@ -263,6 +263,7 @@ std::vector<std::string> sharedEarly;  // before the handler was set
 
 // A panel widget's click (`airlink --panel X Y`), for takePanelRequest.
 std::optional<std::pair<int, int>> panelRequest;
+bool showRequested = false;  // started again with nothing else to hand over: the window (takeShowRequest)
 bool backgroundLaunch = false;  // `--background`: started at login
 std::vector<std::pair<std::string, std::string>> phoneAppRequests;  // `--phone-app COMPONENT LABEL`
 constexpr std::string_view kAppLine = "\x1f" "app ";  // + component, a tab, the label
@@ -277,6 +278,7 @@ bool hasArg(int argc, char** argv, std::string_view arg) {
     return false;
 }
 constexpr std::string_view kPanelLine = "\x1fpanel ";  // a line no file path starts with
+constexpr std::string_view kShowLine = "\x1fshow";  // the window, asked for by a plain start
 
 std::optional<std::pair<int, int>> panelArgs(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
@@ -348,6 +350,11 @@ void deliverPhoneApp(std::string line) {
     auto tab = line.find('\t');
     std::lock_guard lock(shareMutex);
     phoneAppRequests.emplace_back(line.substr(0, tab), tab == std::string::npos ? std::string() : line.substr(tab + 1));
+}
+
+void deliverShow() {
+    std::lock_guard lock(shareMutex);
+    showRequested = true;
 }
 
 void deliverPanel(std::pair<int, int> at) {
@@ -517,6 +524,8 @@ void serve() {
                     int x = 0, y = 0;
                     std::sscanf(line.c_str() + kPanelLine.size(), "%d %d", &x, &y);
                     deliverPanel({x, y});
+                } else if (line == kShowLine) {
+                    deliverShow();
                 } else if (line.starts_with(kAppLine)) {
                     deliverPhoneApp(line.substr(kAppLine.size()));
                 } else if (line.starts_with(kPasteLine)) {
@@ -612,10 +621,9 @@ void handleLaunch(int argc, char** argv) {
     if (panel) lines.push_back(std::string(kPanelLine) + std::to_string(panel->first) + " " + std::to_string(panel->second));
     if (phoneApp) lines.push_back(std::string(kAppLine) + phoneApp->first + "\t" + phoneApp->second);
     if (paste) lines.push_back(std::string(kPasteLine) + *paste);
-    if (forward(lines)) {
-        if (lines.empty()) std::fprintf(stderr, "Konrul is already running.\n");
-        std::exit(0);
-    }
+    // (nothing to hand over, not the login's start: the running one shows its window)
+    if (lines.empty() && !backgroundLaunch) lines.push_back(std::string(kShowLine));
+    if (forward(lines)) std::exit(0);
     serve();
     serveApi();  // (plyGround's apps: docs/desktop-api.md)
     moveFromAirLink();
@@ -678,7 +686,8 @@ void serve() {
                 size_t start = 0;
                 for (size_t end; (end = data.find('\n', start)) != std::string::npos; start = end + 1) {
                     std::string line = data.substr(start, end - start);
-                    if (line.starts_with(kAppLine)) deliverPhoneApp(line.substr(kAppLine.size()));
+                    if (line == kShowLine) deliverShow();
+                    else if (line.starts_with(kAppLine)) deliverPhoneApp(line.substr(kAppLine.size()));
                     else if (line.starts_with(kPasteLine)) deliverPaste(line.substr(kPasteLine.size()));
                     else if (!line.empty()) files.push_back(line);
                 }
@@ -940,12 +949,15 @@ void handleLaunch(int argc, char** argv) {
     std::vector<std::string> lines = files;
     if (phoneApp) lines.push_back(std::string(kAppLine) + phoneApp->first + "\t" + phoneApp->second);
     if (paste) lines.push_back(std::string(kPasteLine) + *paste);
+    if (lines.empty() && !backgroundLaunch) lines.push_back(std::string(kShowLine));
     // One instance. Explorer starts one process per selected file at once: the first takes the
     // mutex and serves; the others wait for its pipe and hand it their file.
     CreateMutexW(nullptr, TRUE, (L"Local\\AirLink-" + userName()).c_str());
     bool another = GetLastError() == ERROR_ALREADY_EXISTS;
     if (std::getenv("AIRLINK_DIAG_LOG"))
         std::fprintf(stderr, "airlink: existing instance: %s\n", another ? "yes" : "no");
+    // (this launch has the foreground's right, which the running one needs to come to the front)
+    if (another) AllowSetForegroundWindow(ASFW_ANY);
     for (int tries = 0; another && tries < 30; ++tries) {
         if (forward(lines)) std::exit(0);
         Sleep(100);
@@ -1105,6 +1117,11 @@ void publishStatus(const std::string&, const std::string&, int) {}
 std::optional<std::pair<int, int>> takePanelRequest() {
     std::lock_guard lock(shareMutex);
     return std::exchange(panelRequest, std::nullopt);
+}
+
+bool takeShowRequest() {
+    std::lock_guard lock(shareMutex);
+    return std::exchange(showRequested, false);
 }
 
 std::vector<std::pair<std::string, std::string>> takePhoneAppRequests() {

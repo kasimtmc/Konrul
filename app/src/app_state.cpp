@@ -390,6 +390,7 @@ struct App::Impl {
         saveFileHistory();
     }
     MutableState<App::PanelRequest> panelRequest = mutableStateOf(App::PanelRequest{});
+    MutableState<int> showRequest = mutableStateOf(0);
     std::string lastClipboard;   // this device's clipboard as last seen or set
     std::string lastIncomingText;  // the text another device sent last (for --paste-text)
     bool lastIncomingSecret = false;
@@ -3808,6 +3809,7 @@ void App::pump() const {
         int serial = s.panelRequest.peek().serial + 1;
         s.panelRequest.set(PanelRequest{.serial = serial, .x = at->first, .y = at->second});
     }
+    if (platform::takeShowRequest()) s.showRequest.set(s.showRequest.peek() + 1);
 #if defined(__ANDROID__)
     platform::serveApi();  // (once; the desktop's starts with the single-instance socket)
 #endif
@@ -5171,6 +5173,7 @@ void App::findPhone(const std::string& peerId, bool ring) const {
 }
 int App::receivedCount() const { return impl_->receivedCount.get(); }
 App::PanelRequest App::panelRequest() const { return impl_->panelRequest.get(); }
+int App::showRequest() const { return impl_->showRequest.get(); }
 void App::requestPhoneMedia() const { impl_->phoneAsk("media.state_request", "{}"); }
 void App::phoneMediaControl(const std::string& action) const {
     impl_->phoneAsk("media.control", "{\"action\":" + json::quote(action) + "}");
