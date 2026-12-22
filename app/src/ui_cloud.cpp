@@ -496,7 +496,7 @@ fun ProviderLogosPreview() {
 fun CloudKindsPreview() {
     val account = CloudAccount(id = "gdrive:preview", provider = "gdrive", name = "Önizleme", email = "")
     val names = listOf("Rapor.pdf", "Teklif.docx", "Bütçe.xlsx", "Sunum.pptx", "Yedek.zip", "Şarkı.mp3", "main.rs", "notlar.txt",
-                       "AirLink.apk", "kurulum.exe", "ubuntu.iso", "kitap.epub", "veri.bin")
+                       "Konrul.apk", "kurulum.exe", "ubuntu.iso", "kitap.epub", "veri.bin")
     MaterialTheme {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LazyVerticalGrid(GridCells.Adaptive(130.dp), modifier = Modifier.fillMaxWidth().height(400.dp),

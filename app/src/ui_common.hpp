@@ -312,8 +312,16 @@ inline std::vector<WhatsNewItem> whatsNewItems() {
     const char* force = std::getenv("AIRLINK_WHATS_NEW");
     if (std::string(AIRLINK_VERSION) != kWhatsNewVersion && !(force && std::string(force) == "1")) return {};
     std::vector<WhatsNewItem> items = {
-        {tr("AirLink artık Konrul"),
-         tr("Uygulamanın adı değişti; eşleştirmeleriniz, ayarlarınız ve klasörleriniz olduğu gibi duruyor. Konrul, Anka olarak da bilinen, Türk mitolojisinde kahramanı en uzak yerlere taşıyan dev kuştur.")},
+        {tr("AirLink artık Konrul"), tr("Uygulamanın adı değişti; eşleştirmeleriniz ve ayarlarınız olduğu gibi duruyor. Konrul, Anka olarak da bilinen, Türk mitolojisinde kahramanı en uzak yerlere taşıyan dev kuştur.")},
+        // (the folders moved to Konrul's names: core/airlink-core/src/rename.rs, MainActivity.downloadDirOf,
+        // platform_desktop.cpp's moveFromAirLink)
+#if defined(__ANDROID__)
+        {tr("Yeni klasörler"), tr("Gelen dosyalar artık İndirilenler/Konrul klasöründe; İndirilenler/AirLink'tekiler oraya taşındı.")},
+#elif defined(_WIN32)
+        {tr("Yeni klasörler"), tr("Gelen dosyalar artık İndirilenler\\Konrul klasöründe; İndirilenler\\AirLink'tekiler oraya taşındı. Konrul, AppData\\Local\\Programs\\Konrul klasörüne kuruldu; verileri AppData\\Roaming\\Konrul'da, bulut sürücüleri kullanıcı klasörünüzdeki Konrul'da.")},
+#else
+        {tr("Yeni klasörler"), tr("Gelen dosyalar artık İndirilenler/Konrul klasöründe; İndirilenler/AirLink'tekiler oraya taşındı. Uygulamanın verileri ~/.local/share/konrul'da, program da konrul adıyla kurulu (.deb: /opt/konrul, AppImage: Konrul-x86_64.AppImage).")},
+#endif
         {"Google Drive",
          tr("Yeni Google Drive hesapları yeniden bağlanabiliyor; girişten sonra tarayıcıda açılan sayfa da uygulamanın dilinde.")},
     };

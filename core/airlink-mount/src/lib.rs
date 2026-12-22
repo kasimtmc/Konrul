@@ -298,7 +298,9 @@ fn label(a: &airlink_cloud::Account) -> String {
 #[cfg(windows)]
 fn mount_dir() -> Result<PathBuf> {
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from).ok_or_else(|| anyhow::anyhow!("no user folder"))?;
-    let dir = home.join("AirLink");
+    // AirLink's (before 0.5.6): its sync roots are taken away, each mounted again here.
+    win::retire_old_roots(&home.join("AirLink"));
+    let dir = home.join("Konrul");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -309,9 +311,9 @@ fn mount_dir() -> Result<PathBuf> {
         .map(PathBuf::from)
         .filter(|p| p.is_dir())
         .unwrap_or_else(|| {
-            std::env::temp_dir().join(format!("airlink-{}", unsafe { libc::getuid() }))
+            std::env::temp_dir().join(format!("konrul-{}", unsafe { libc::getuid() }))
         });
-    let dir = base.join("airlink").join("drives");
+    let dir = base.join("konrul").join("drives");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }

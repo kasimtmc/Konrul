@@ -1,15 +1,16 @@
 #!/bin/sh
-# Installs AirLink's desktop integration for the current user (no root):
+# Installs Konrul's desktop integration for the current user (no root):
 #   - an application menu entry (and "Open with" for any file)
-#   - "Send with AirLink" ("AirLink ile gönder" in Turkish) in Dolphin's (KDE) right-click menu
-#   - "Paste from AirLink" ("AirLink'ten yapıştır") there on a folder and a folder's empty space:
-#     the files copied in AirLink, or else the files that came last, pasted in that folder
+#   - "Send with Konrul" ("Konrul ile gönder" in Turkish) in Dolphin's (KDE) right-click menu
+#   - "Paste from Konrul" ("Konrul'dan yapıştır") there on a folder and a folder's empty space:
+#     the files copied in Konrul, or else the files that came last, pasted in that folder
 #   - scripts of those names in Files' (GNOME Nautilus) Scripts menu, in the system's language
 #   - Ctrl+Alt+V (KDE Plasma): the text that came last, pasted where you type
 #   - the icon
-#   - an "AirLink" panel widget (KDE Plasma 6): AirLink's tray panel from an icon of its own
-# Usage: install.sh [/path/to/airlink]     (default: the release archive's airlink next to this
+#   - a "Konrul" panel widget (KDE Plasma 6): Konrul's tray panel from an icon of its own
+# Usage: install.sh [/path/to/konrul]      (default: the release archive's konrul next to this
 #                                           folder, else the source tree's build)
+# (The entries' file names and ids keep AirLink's: dev.airlink.AirLink, the airlink icon.)
 #        install.sh --uninstall
 set -eu
 
@@ -19,7 +20,7 @@ desktop_file=$data/applications/dev.airlink.AirLink.desktop
 service_menu=$data/kio/servicemenus/airlink-send.desktop
 paste_menu=$data/kio/servicemenus/airlink-paste.desktop
 shortcut_file=$data/kglobalaccel/dev.airlink.AirLink.paste.desktop
-# The system's language, as AirLink reads it: Turkish, else English. Nautilus names a script by
+# The system's language, as Konrul reads it: Turkish, else English. Nautilus names a script by
 # its file, so that one is in the system's language; the .desktop files carry both.
 lang=
 for v in "${LANGUAGE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
@@ -55,13 +56,13 @@ fi
 
 if [ -n "${1:-}" ]; then
     bin=$1
-elif [ -x "$here/../airlink" ]; then
-    bin=$here/../airlink           # the release archive: packaging/ next to the binary
+elif [ -x "$here/../konrul" ]; then
+    bin=$here/../konrul            # the release archive: packaging/ next to the binary
 else
-    bin=$here/../../build/airlink  # the source tree: app/packaging/linux and app/build
+    bin=$here/../../build/konrul   # the source tree: app/packaging/linux and app/build
 fi
 dir=$(dirname "$bin")
-[ -d "$dir" ] && [ -x "$bin" ] || { echo "Konrul binary not found: $bin (pass its path: install.sh /path/to/airlink)" >&2; exit 1; }
+[ -d "$dir" ] && [ -x "$bin" ] || { echo "Konrul binary not found: $bin (pass its path: install.sh /path/to/konrul)" >&2; exit 1; }
 bin=$(cd "$dir" && pwd)/$(basename "$bin")
 
 mkdir -p "$(dirname "$desktop_file")" "$(dirname "$service_menu")" "$(dirname "$nautilus_script")" "$(dirname "$icon")" \
@@ -81,7 +82,7 @@ Icon=airlink
 Terminal=false
 Categories=Network;FileTransfer;
 MimeType=application/octet-stream;inode/directory;
-StartupWMClass=airlink
+StartupWMClass=konrul
 DESKTOP
 
 # Dolphin: Plasma 6 runs service menus only when the file is executable.

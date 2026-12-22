@@ -238,7 +238,7 @@ cmake -S app -B app/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --
 ```
 
 ```bash
-./app/build/airlink
+./app/build/konrul
 ```
 
 Uygulama menüsü girdisi, her dosya için "Birlikte aç" ve Dolphin ile GNOME Dosyalar menülerine "Konrul ile gönder" eklemek için:
@@ -255,7 +255,7 @@ Oturum açınca Konrul'un başlaması için Ayarlar'da **Oturum açılınca baş
 
 Plasma 6'da `kpackagetool6` varsa `install.sh` Konrul panel bileşenini de kurar (`app/packaging/linux/plasmoid`, kimliği `dev.airlink.panel`). Bileşen Konrul'u panele kendi simgesi olarak ekler: tıklanınca Konrul'un tepsi paneli simgenin altında açılır (Konrul kapalıysa başlar). Simge tepsi simgesinin renklerini alır (başlatılıyor mavi, bağlı yeşil, cihaz yok turuncu, duraklatıldı ya da çalışmıyor gri, hata kırmızı); durumu `$XDG_RUNTIME_DIR/airlink.status` dosyasından okur (Flatpak'ta `$XDG_RUNTIME_DIR/app/com.plyg.AirLink/airlink.status`).
 
-Bileşen, `install.sh`'e verilen programı çalıştırır (varsayılan `app/build/airlink`). Başka bir yol için onu verin; derlemeyi taşıdıktan sonra `install.sh`'i yeniden çalıştırın:
+Bileşen, `install.sh`'e verilen programı çalıştırır (varsayılan `app/build/konrul`). Başka bir yol için onu verin; derlemeyi taşıdıktan sonra `install.sh`'i yeniden çalıştırın:
 
 ```bash
 app/packaging/linux/install.sh /yol/airlink
@@ -267,7 +267,7 @@ Ardından panele sağ tıklayıp **Bileşen Ekle…**'yi seçin ve **Konrul**'i 
 systemctl --user restart plasma-plasmashell
 ```
 
-Sürümlerde bileşen AppImage, tar.gz ve Flatpak için `AirLink-<sürüm>.plasmoid` dosyası olarak gelir. Bu bileşen Konrul'u kendisi bulur: önce Konrul'un en son başlatıldığı dosya (Konrul kendi yolunu, AppImage'ın dosyası da dahil, `~/.local/state/airlink/launcher` dosyasına yazar), sonra `PATH`'teki `airlink`, sonra Flatpak. İlk tıklamadan önce Konrul'u bir kez başlatın. .deb bileşeni tüm kullanıcılar için kurar; onunla `.plasmoid` gerekmez.
+Sürümlerde bileşen AppImage, tar.gz ve Flatpak için `Konrul-<sürüm>.plasmoid` dosyası olarak gelir. Bu bileşen Konrul'u kendisi bulur: önce Konrul'un en son başlatıldığı dosya (Konrul kendi yolunu, AppImage'ın dosyası da dahil, `~/.local/state/konrul/launcher` dosyasına yazar), sonra `PATH`'teki `airlink`, sonra Flatpak. İlk tıklamadan önce Konrul'u bir kez başlatın. .deb bileşeni tüm kullanıcılar için kurar; onunla `.plasmoid` gerekmez.
 
 Bileşeni başka bir bilgisayar için programın yolu sabit olarak paketlemek için (yol paketlerken yazılır):
 
@@ -291,7 +291,7 @@ rustup target add x86_64-pc-windows-gnu
 cmake -S app -B app/build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=../kompoz/cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build app/build-windows
 ```
 
-`airlink.exe` dosyasını `fonts/` ve `licenses/` klasörleriyle birlikte dağıtın. Vulkan olmayan sanal makineler ve Uzak Masaüstü oturumları için `python3 app/packaging/windows/package.py`, ANGLE'ın Direct3D 11 kitaplıklarını ve lisansını içeren `AirLink-Windows-ANGLE.zip` paketini oluşturur. Çoklu yayın keşfi sanal ağı geçemiyorsa Cihazlar sekmesindeki **IP adresiyle eşleştir** alanına diğer cihazın IP adresini ve Konrul portunu girin. İlk açılışta, yalnızca o kullanıcı için, Explorer'ın sağ tık menüsüne ve "Gönder" menüsüne "Konrul ile gönder" ekler. Ayarlar'daki **Oturum açılınca başlat** anahtarı Konrul'u kullanıcının `Run` anahtarına `--background` ile ekler, böylece sistem tepsisinde başlar; paketli kurulum `airlink-pkg` kısayoluyla başlar. `airlink.exe --unregister` menüleri ve `Run` girdisini kaldırır.
+`konrul.exe` dosyasını `fonts/` ve `licenses/` klasörleriyle birlikte dağıtın. Vulkan olmayan sanal makineler ve Uzak Masaüstü oturumları için `python3 app/packaging/windows/package.py`, ANGLE'ın Direct3D 11 kitaplıklarını ve lisansını içeren `Konrul-Windows-ANGLE.zip` paketini oluşturur. Çoklu yayın keşfi sanal ağı geçemiyorsa Cihazlar sekmesindeki **IP adresiyle eşleştir** alanına diğer cihazın IP adresini ve Konrul portunu girin. İlk açılışta, yalnızca o kullanıcı için, Explorer'ın sağ tık menüsüne ve "Gönder" menüsüne "Konrul ile gönder" ekler. Ayarlar'daki **Oturum açılınca başlat** anahtarı Konrul'u kullanıcının `Run` anahtarına `--background` ile ekler, böylece sistem tepsisinde başlar; paketli kurulum `konrul-pkg` kısayoluyla başlar. `konrul.exe --unregister` menüleri ve `Run` girdisini kaldırır.
 
 ### Android
 
@@ -365,7 +365,7 @@ Sonra biriyle eşleşin:
 ./target/release/airlink send "Cihaz adı" belge.pdf klasor/
 ```
 
-Gelen dosyalar `~/Downloads/AirLink` klasörüne kaydedilir. Diğer komutlar için `airlink --help` çalıştırın: `info`, `peers`, `clip`, `msg` ve `forget`.
+Gelen dosyalar `~/Downloads/Konrul` klasörüne kaydedilir. Diğer komutlar için `airlink --help` çalıştırın: `info`, `peers`, `clip`, `msg` ve `forget`.
 
 ## Testler
 

@@ -73,11 +73,7 @@ class MainActivity : KompozActivity() {
         stage(uris, true)
     }
 
-    private fun downloadDir(): String {
-        val public = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "AirLink")
-        if (writable(public)) return public.absolutePath
-        return File(getExternalFilesDir(null) ?: filesDir, "AirLink").absolutePath
-    }
+    private fun downloadDir(): String = downloadDirOf(this).absolutePath
 
     private fun deviceName(): String {
         val chosen = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)
@@ -178,8 +174,7 @@ class MainActivity : KompozActivity() {
         @JvmStatic fun ensureBackgroundNative(context: android.content.Context) {
             if (nativeReady) return
             System.loadLibrary("main")
-            val public = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "AirLink")
-            val download = if (writable(public)) public else File(context.getExternalFilesDir(null) ?: context.filesDir, "AirLink")
+            val download = downloadDirOf(context)
             val chosen = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
             val name = chosen?.takeIf { it.isNotBlank() } ?: (Build.MODEL ?: "Android")
             nativeInit(null, context.filesDir.absolutePath, download.absolutePath, name)
@@ -520,6 +515,46 @@ class MainActivity : KompozActivity() {
         @JvmStatic fun pump() = nativePump()
         @JvmStatic fun adbPair(code: String) = nativeAdbPair(code)
         @JvmStatic fun startHelper(command: String) = nativeStartHelper(command)
+
+        /** Where received files go: Download/Konrul, else the app's own storage's Konrul folder. The
+         *  app was called AirLink until 0.5.6: its Download/AirLink moves there the first time
+         *  (renamed; into it where Konrul's is there already, an entry of the same name staying),
+         *  and the histories' paths with it. */
+        @JvmStatic fun downloadDirOf(context: android.content.Context): File {
+            val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val own = context.getExternalFilesDir(null) ?: context.filesDir
+            val public = File(downloads, "Konrul")
+            moveFolder(context, File(downloads, "AirLink"), public)
+            if (writable(public)) return public
+            return File(own, "Konrul").also { moveFolder(context, File(own, "AirLink"), it) }
+        }
+
+        private fun moveFolder(context: android.content.Context, old: File, new: File) {
+            if (!old.isDirectory) return
+            if (!(!new.exists() && old.renameTo(new))) merge(old, new)
+            for (name in listOf("file-history.json", "cloud-history.json")) try {
+                val history = File(context.filesDir, name)
+                val text = if (history.isFile) history.readText() else continue
+                val from = old.path.trimEnd('/') + "/"
+                if (text.contains(from)) history.writeText(text.replace(from, new.path.trimEnd('/') + "/"))
+            } catch (_: Exception) { }
+            // (the media store: the old paths' rows go, the new ones' come)
+            if (AirLinkService.appContext != null) mediaChanged(arrayOf(old.path, new.path))
+            else Thread {
+                val files = new.walkTopDown().filter { it.isFile }.take(20_000).map { it.path }.toList()
+                if (files.isNotEmpty()) MediaScannerConnection.scanFile(context.applicationContext, files.toTypedArray(), null, null)
+            }.start()
+        }
+
+        private fun merge(old: File, new: File) {
+            new.mkdirs()
+            old.listFiles()?.forEach { item ->
+                val target = File(new, item.name)
+                if (!target.exists()) item.renameTo(target)
+                else if (item.isDirectory && target.isDirectory) merge(item, target)
+            }
+            old.delete()  // (when emptied)
+        }
 
         private fun writable(directory: File): Boolean = try {
             if (!directory.isDirectory && !directory.mkdirs()) false

@@ -71,15 +71,15 @@ std::vector<std::wstring> pathsOf(IShellItemArray* items) {
     return paths;
 }
 
-// airlink.exe: in the install folder, the one above this DLL's (shell\\, the package's root).
+// konrul.exe: in the install folder, the one above this DLL's (shell\\, the package's root).
 std::wstring appDir() {
     std::wstring dir = moduleDir();
-    if (GetFileAttributesW((dir + L"\\airlink.exe").c_str()) == INVALID_FILE_ATTRIBUTES) dir = dir.substr(0, dir.find_last_of(L'\\'));
+    if (GetFileAttributesW((dir + L"\\konrul.exe").c_str()) == INVALID_FILE_ATTRIBUTES) dir = dir.substr(0, dir.find_last_of(L'\\'));
     return dir;
 }
 
 void run(const std::wstring& args) {
-    std::wstring exe = appDir() + L"\\airlink.exe";
+    std::wstring exe = appDir() + L"\\konrul.exe";
     std::wstring line = quoted(exe) + L" " + args;
     STARTUPINFOW si{.cb = sizeof(STARTUPINFOW)};
     PROCESS_INFORMATION pi{};
@@ -123,7 +123,7 @@ public:
         return *name ? S_OK : E_OUTOFMEMORY;
     }
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {
-        *icon = coString(appDir() + L"\\airlink.exe,0");
+        *icon = coString(appDir() + L"\\konrul.exe,0");
         return *icon ? S_OK : E_OUTOFMEMORY;
     }
     HRESULT STDMETHODCALLTYPE GetToolTip(IShellItemArray*, LPWSTR* tip) override {

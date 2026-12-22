@@ -216,6 +216,23 @@ pub(crate) fn forget(session: Session, path: &Path) {
     let _ = std::fs::remove_dir_all(path);
 }
 
+/// The sync roots in AirLink's folder (before 0.5.6, `%USERPROFILE%\AirLink`), unregistered and
+/// deleted: Konrul mounts the drives again under its own. One holding a file not sent up yet is
+/// left as it is.
+pub(crate) fn retire_old_roots(old: &Path) {
+    let Ok(entries) = std::fs::read_dir(old) else { return };
+    for root in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+        if first_unsent(&root).is_some() {
+            continue;
+        }
+        unsafe {
+            let _ = CfUnregisterSyncRoot(PCWSTR(wide(&root).as_ptr()));
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    let _ = std::fs::remove_dir(old);
+}
+
 /// The first file or folder under `dir` that isn't an in-sync placeholder (not sent up yet).
 pub(crate) fn first_unsent(dir: &Path) -> Option<PathBuf> {
     for item in std::fs::read_dir(dir).ok()?.flatten() {

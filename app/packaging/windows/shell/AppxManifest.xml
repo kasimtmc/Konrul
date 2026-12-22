@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AirLink's sparse package: package identity for the install folder (an external location), so
-     Windows 11's new right-click menu shows airlink_shell.dll's "AirLink ile gönder" and
-     "AirLink'ten yapıştır". airlink.exe registers it (as it registers the classic menu); the app itself still runs
-     unpackaged. Name differs from appx/'s full package (call audio), which may be registered too. -->
+<!-- Konrul's sparse package: package identity for the install folder (an external location), so
+     Windows 11's new right-click menu shows konrul_shell.dll's "Konrul ile gönder" and
+     "Konrul'dan yapıştır". konrul.exe registers it (as it registers the classic menu); the app itself still runs
+     unpackaged. (Its identity, ids and publisher keep AirLink's name: the certificate's.) Name differs from appx/'s full package (call audio), which may be registered too. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
@@ -26,7 +26,7 @@
     <Resource Language="tr-tr"/>
   </Resources>
   <Applications>
-    <Application Id="AirLink" Executable="airlink.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+    <Application Id="AirLink" Executable="konrul.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
       <uap:VisualElements DisplayName="Konrul" Description="Konrul" AppListEntry="none"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
         BackgroundColor="transparent"/>
@@ -48,8 +48,8 @@
         <com:Extension Category="windows.comServer">
           <com:ComServer>
             <com:SurrogateServer DisplayName="AirLink">
-              <com:Class Id="6B1F2D8A-4C3E-4F0B-9A71-3E5D2C8B1A01" Path="airlink_shell.dll" ThreadingModel="STA"/>
-              <com:Class Id="6B1F2D8A-4C3E-4F0B-9A71-3E5D2C8B1A02" Path="airlink_shell.dll" ThreadingModel="STA"/>
+              <com:Class Id="6B1F2D8A-4C3E-4F0B-9A71-3E5D2C8B1A01" Path="konrul_shell.dll" ThreadingModel="STA"/>
+              <com:Class Id="6B1F2D8A-4C3E-4F0B-9A71-3E5D2C8B1A02" Path="konrul_shell.dll" ThreadingModel="STA"/>
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>

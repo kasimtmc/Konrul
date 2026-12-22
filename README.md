@@ -243,7 +243,7 @@ cmake -S app -B app/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --
 ```
 
 ```bash
-./app/build/airlink
+./app/build/konrul
 ```
 
 To add an application menu entry, "Open with" for any file, and "Send with Konrul" to the Dolphin and GNOME Files menus:
@@ -260,10 +260,10 @@ To start Konrul when you log in, turn on **Start at login** in Settings. It adds
 
 On Plasma 6, `install.sh` also installs the Konrul panel widget (`app/packaging/linux/plasmoid`, id `dev.airlink.panel`) when `kpackagetool6` is available. It puts Konrul on the panel as an icon of its own: a click opens Konrul's tray panel under the icon (or starts Konrul), and the icon takes the tray icon's colors (blue starting, green connected, orange no devices, grey paused or not running, red error), read from `$XDG_RUNTIME_DIR/airlink.status` (for the Flatpak, `$XDG_RUNTIME_DIR/app/com.plyg.AirLink/airlink.status`).
 
-The widget runs the binary `install.sh` was given (default `app/build/airlink`); pass another path to point it elsewhere, and run `install.sh` again after moving the build:
+The widget runs the binary `install.sh` was given (default `app/build/konrul`); pass another path to point it elsewhere, and run `install.sh` again after moving the build:
 
 ```bash
-app/packaging/linux/install.sh /path/to/airlink
+app/packaging/linux/install.sh /path/to/konrul
 ```
 
 Then right-click the panel, choose **Add Widgets…** and drag **Konrul** onto it. If it isn't listed yet, restart the Plasma shell:
@@ -272,13 +272,13 @@ Then right-click the panel, choose **Add Widgets…** and drag **Konrul** onto i
 systemctl --user restart plasma-plasmashell
 ```
 
-Releases include the widget as `AirLink-<version>.plasmoid`, for the AppImage, the tar.gz and the Flatpak. It finds Konrul itself: the binary Konrul last started from (it records its own path, an AppImage's file included, in `~/.local/state/airlink/launcher`), then `airlink` on the `PATH`, then the Flatpak. Start Konrul once before the first click. The .deb installs the widget for all users, so it needs no `.plasmoid`.
+Releases include the widget as `Konrul-<version>.plasmoid`, for the AppImage, the tar.gz and the Flatpak. It finds Konrul itself: the binary Konrul last started from (it records its own path, an AppImage's file included, in `~/.local/state/konrul/launcher`), then `konrul` on the `PATH`, then the Flatpak. Start Konrul once before the first click. The .deb installs the widget for all users, so it needs no `.plasmoid`.
 
 To package the widget for another machine with a fixed binary path instead (the path is filled in when it is packaged):
 
 ```bash
 widget=$(mktemp -d) && cp -r app/packaging/linux/plasmoid/. "$widget" && \
-  sed -i "s|@AIRLINK_BIN@|/path/to/airlink|" "$widget/contents/ui/main.qml" && \
+  sed -i "s|@AIRLINK_BIN@|/path/to/konrul|" "$widget/contents/ui/main.qml" && \
   (cd "$widget" && python3 -m zipfile -c "$OLDPWD/AirLink.plasmoid" metadata.json contents) && rm -rf "$widget"
 ```
 
@@ -296,7 +296,7 @@ rustup target add x86_64-pc-windows-gnu
 cmake -S app -B app/build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=../kompoz/cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build app/build-windows
 ```
 
-Ship `airlink.exe` together with its `fonts/` and `licenses/` folders. For virtual machines and Remote Desktop sessions without Vulkan, run `python3 app/packaging/windows/package.py` to create `AirLink-Windows-ANGLE.zip` with ANGLE's Direct3D 11 libraries and license. If multicast discovery cannot cross the virtual network, use **Pair by IP address** in the Devices tab and enter the other device's IP and Konrul port. On first start, Konrul adds "Send with Konrul" to Explorer's right-click menu and to the "Send to" menu, for the current user only. **Start at login** in Settings adds Konrul to the current user's `Run` key with `--background`, so it starts in the tray; the packaged install starts through its `airlink-pkg` alias. `airlink.exe --unregister` removes the menus and the `Run` entry.
+Ship `konrul.exe` together with its `fonts/` and `licenses/` folders. For virtual machines and Remote Desktop sessions without Vulkan, run `python3 app/packaging/windows/package.py` to create `Konrul-Windows-ANGLE.zip` with ANGLE's Direct3D 11 libraries and license. If multicast discovery cannot cross the virtual network, use **Pair by IP address** in the Devices tab and enter the other device's IP and Konrul port. On first start, Konrul adds "Send with Konrul" to Explorer's right-click menu and to the "Send to" menu, for the current user only. **Start at login** in Settings adds Konrul to the current user's `Run` key with `--background`, so it starts in the tray; the packaged install starts through its `konrul-pkg` alias. `konrul.exe --unregister` removes the menus and the `Run` entry.
 
 ### Android
 
@@ -374,7 +374,7 @@ Both devices show the same 6-digit code; confirm with `y` on each. After pairing
 ./target/release/airlink send "Device name" document.pdf folder/
 ```
 
-Received files go to `~/Downloads/AirLink`. Run `airlink --help` for the other commands: `info`, `peers`, `clip`, `msg` and `forget`.
+Received files go to `~/Downloads/Konrul`. Run `airlink --help` for the other commands: `info`, `peers`, `clip`, `msg` and `forget`.
 
 ## Tests
 

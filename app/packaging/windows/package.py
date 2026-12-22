@@ -29,42 +29,44 @@ def angle_archive() -> Path:
 
 
 def main() -> None:
-    exe = BUILD / "airlink.exe"
-    if not exe.is_file() or not (BUILD / "airlink_shell.dll").is_file():
-        raise SystemExit(f"Build airlink.exe and airlink_shell.dll first: {BUILD}")
+    exe = BUILD / "konrul.exe"
+    if not exe.is_file() or not (BUILD / "konrul_shell.dll").is_file() or not (BUILD / "airlink.exe").is_file():
+        raise SystemExit(f"Build konrul.exe, konrul_shell.dll and airlink.exe (the launcher) first: {BUILD}")
     BUILD.mkdir(parents=True, exist_ok=True)
-    # (a release names it with its version: package.py dist/AirLink-0.2.0-windows-x64.zip)
-    out = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BUILD / "AirLink-Windows-ANGLE.zip"
+    # (a release names it with its version: package.py dist/Konrul-0.5.6-windows-x64.zip)
+    out = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BUILD / "Konrul-Windows-ANGLE.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(angle_archive()) as angle, ZipFile(out, "w", ZIP_DEFLATED, compresslevel=6) as bundle:
-        bundle.write(exe, "AirLink/airlink.exe")
+        bundle.write(exe, "Konrul/konrul.exe")
+        # AirLink's updater (before 0.5.6) starts airlink.exe after unpacking: a launcher of konrul.exe.
+        bundle.write(BUILD / "airlink.exe", "Konrul/airlink.exe")
         # Windows 11's new right-click menu: the shell extension and its sparse package's manifest.
-        bundle.write(BUILD / "airlink_shell.dll", "AirLink/airlink_shell.dll")
-        bundle.write(ROOT / "app/packaging/windows/shell/AppxManifest.xml", "AirLink/shell/AppxManifest.xml")
-        # Signed with AirLink's own certificate by the release workflow; the installer asks to trust it.
-        bundle.write(ROOT / "app/packaging/windows/shell/airlink-sign.cer", "AirLink/shell/airlink-sign.cer")
-        if (signed := BUILD / "airlink-shell.msix").is_file():
-            bundle.write(signed, "AirLink/shell/airlink-shell.msix")
+        bundle.write(BUILD / "konrul_shell.dll", "Konrul/konrul_shell.dll")
+        bundle.write(ROOT / "app/packaging/windows/shell/AppxManifest.xml", "Konrul/shell/AppxManifest.xml")
+        # Signed with Konrul's own certificate (CN=AirLink) by the release workflow; the installer asks to trust it.
+        bundle.write(ROOT / "app/packaging/windows/shell/konrul-sign.cer", "Konrul/shell/konrul-sign.cer")
+        if (signed := BUILD / "konrul-shell.msix").is_file():
+            bundle.write(signed, "Konrul/shell/konrul-shell.msix")
         for folder in ("fonts", "licenses"):
             for file in sorted((BUILD / folder).rglob("*")):
                 if file.is_file() and file.name != "ANGLE.txt":
-                    bundle.write(file, "AirLink/" + str(file.relative_to(BUILD)))
-        bundle.write(ROOT / "app/packaging/licenses/OpenH264.txt", "AirLink/licenses/OpenH264.txt")
+                    bundle.write(file, "Konrul/" + str(file.relative_to(BUILD)))
+        bundle.write(ROOT / "app/packaging/licenses/OpenH264.txt", "Konrul/licenses/OpenH264.txt")
         for source, target in (("bin/libEGL.dll", "libEGL.dll"),
                                ("bin/libGLESv2.dll", "libGLESv2.dll"),
                                ("LICENSE", "licenses/ANGLE.txt")):
-            bundle.writestr("AirLink/" + target, angle.read(source))
-        bundle.write(ROOT / "LICENSE", "AirLink/LICENSE.txt")
+            bundle.writestr("Konrul/" + target, angle.read(source))
+        bundle.write(ROOT / "LICENSE", "Konrul/LICENSE.txt")
         windows = ROOT / "app/packaging/windows"
         for name in ("diagnose.cmd", "install-package.cmd", "uninstall-package.cmd", "diagnose-package.cmd"):
-            bundle.write(windows / name, "AirLink/" + name)
+            bundle.write(windows / name, "Konrul/" + name)
         # The packaged install (call audio needs package identity): manifest and logos.
         for file in sorted((windows / "appx").rglob("*")):
             if file.is_file():
-                bundle.write(file, "AirLink/" + str(file.relative_to(windows / "appx")))
+                bundle.write(file, "Konrul/" + str(file.relative_to(windows / "appx")))
         # (the test steps are a local document, not in the repository: only where they are)
         if (ROOT / "docs/windows-test.md").is_file():
-            bundle.write(ROOT / "docs/windows-test.md", "AirLink/TEST.md")
+            bundle.write(ROOT / "docs/windows-test.md", "Konrul/TEST.md")
     with ZipFile(out) as bundle:
         if bad := bundle.testzip():
             raise SystemExit(f"Corrupt package entry: {bad}")

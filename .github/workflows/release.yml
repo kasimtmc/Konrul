@@ -33,32 +33,32 @@ jobs:
     runs-on: ubuntu-22.04  # the oldest Ubuntu LTS still supported: glibc 2.35 (linux-deps.sh)
     steps:
       - uses: actions/checkout@v7
-        with: { path: AirLink }
+        with: { path: Konrul }
       - id: kompoz
-        run: echo "ref=$(cat AirLink/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(cat Konrul/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with: { repository: kasimtmc/kompoz, ref: '${{ steps.kompoz.outputs.ref }}', path: kompoz }
       - uses: dtolnay/rust-toolchain@stable
       - name: Packages
-        run: AirLink/scripts/release/linux-deps.sh
+        run: Konrul/scripts/release/linux-deps.sh
       - name: Kompoz's dependencies
         run: kompoz/scripts/fetch-deps.sh
       - name: Build
-        run: AirLink/scripts/release/build-linux.sh
+        run: Konrul/scripts/release/build-linux.sh
       - name: Package
         run: |
-          AirLink/scripts/release/package-linux.sh
-          cp AirLink/dist/AirLink-*-linux-x86_64.tar.gz AirLink/dist/airlink-linux.tar.gz
+          Konrul/scripts/release/package-linux.sh
+          cp Konrul/dist/Konrul-*-linux-x86_64.tar.gz Konrul/dist/konrul-linux.tar.gz
       - uses: actions/upload-artifact@v7
         with:
           name: linux
           retention-days: 7
           path: |
-            AirLink/dist/*.tar.gz
-            AirLink/dist/*.deb
-            AirLink/dist/*.AppImage
-            AirLink/dist/*.AppImage.zsync
-            AirLink/dist/*.plasmoid
+            Konrul/dist/*.tar.gz
+            Konrul/dist/*.deb
+            Konrul/dist/*.AppImage
+            Konrul/dist/*.AppImage.zsync
+            Konrul/dist/*.plasmoid
 
   flatpak:
     needs: linux
@@ -83,7 +83,7 @@ jobs:
           dbus-run-session flatpak-builder --user --disable-rofiles-fuse --install-deps-from=flathub --force-clean \
             --state-dir="$HOME/fp/state" --repo="$HOME/fp/repo" "$HOME/fp/build" \
             app/packaging/linux/flatpak/com.plyg.AirLink.yml
-          flatpak build-bundle "$HOME/fp/repo" "AirLink-${{ steps.version.outputs.version }}-x86_64.flatpak" com.plyg.AirLink
+          flatpak build-bundle "$HOME/fp/repo" "Konrul-${{ steps.version.outputs.version }}-x86_64.flatpak" com.plyg.AirLink
       - uses: actions/upload-artifact@v7
         with: { name: flatpak, path: '*.flatpak', retention-days: 7 }
 
@@ -95,9 +95,9 @@ jobs:
       - name: Packages
         run: pacman -Syu --noconfirm --needed git mingw-w64-gcc cmake ninja python rustup curl patch base-devel
       - uses: actions/checkout@v7
-        with: { path: AirLink }
+        with: { path: Konrul }
       - id: kompoz
-        run: echo "ref=$(cat AirLink/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(cat Konrul/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with: { repository: kasimtmc/kompoz, ref: '${{ steps.kompoz.outputs.ref }}', path: kompoz }
       - name: Rust
@@ -107,13 +107,13 @@ jobs:
       - name: Kompoz's dependencies
         run: kompoz/scripts/fetch-deps.sh
       - name: Build
-        run: AirLink/scripts/release/build-windows.sh
+        run: Konrul/scripts/release/build-windows.sh
       - uses: actions/upload-artifact@v7
-        with: { name: windows-build, path: AirLink/dist/*.zip, retention-days: 7 }
+        with: { name: windows-build, path: Konrul/dist/*.zip, retention-days: 7 }
 
   windows-shell:
     # Windows 11's new right-click menu: its sparse package (the manifest and logos; the DLL stays
-    # in the install folder), packed and signed with AirLink's own certificate. The installer asks
+    # in the install folder), packed and signed with Konrul's own certificate (CN=AirLink). The installer asks
     # the user to trust that certificate.
     runs-on: windows-latest
     steps:
@@ -137,19 +137,19 @@ jobs:
           Copy-Item app/packaging/windows/shell/AppxManifest.xml package/
           Copy-Item -Recurse app/packaging/windows/appx/Assets package/Assets
           # (/nv: the package's executable and DLL are external content, in the install folder)
-          & (Join-Path $bin 'makeappx.exe') pack /d package /p dist/airlink-shell.msix /nv /o
+          & (Join-Path $bin 'makeappx.exe') pack /d package /p dist/konrul-shell.msix /nv /o
           if ($LASTEXITCODE -ne 0) { throw "makeappx failed: $LASTEXITCODE" }
-          $pfx = Join-Path $env:RUNNER_TEMP 'airlink-sign.pfx'
+          $pfx = Join-Path $env:RUNNER_TEMP 'konrul-sign.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX))
           try {
             & (Join-Path $bin 'signtool.exe') sign /fd SHA256 /f $pfx /p $env:PFX_PASSWORD `
-              /tr http://timestamp.digicert.com /td SHA256 dist/airlink-shell.msix
+              /tr http://timestamp.digicert.com /td SHA256 dist/konrul-shell.msix
             if ($LASTEXITCODE -ne 0) { throw "signtool failed: $LASTEXITCODE" }
           } finally {
             Remove-Item -Force $pfx
           }
       - uses: actions/upload-artifact@v7
-        with: { name: windows-shell, path: dist/airlink-shell.msix, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: windows-shell, path: dist/konrul-shell.msix, if-no-files-found: ignore, retention-days: 7 }
 
   windows-installer:
     needs: [windows, windows-shell]
@@ -164,7 +164,7 @@ jobs:
         continue-on-error: true
         with: { name: windows-shell, path: dist }
       # The signed package goes into the portable zip too, then the installer is made from it.
-      - run: scripts/release/windows-installer.sh dist/AirLink-$(cat VERSION)-windows-x64.zip
+      - run: scripts/release/windows-installer.sh dist/Konrul-$(cat VERSION)-windows-x64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -177,9 +177,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with: { path: AirLink }
+        with: { path: Konrul }
       - id: kompoz
-        run: echo "ref=$(cat AirLink/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(cat Konrul/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with: { repository: kasimtmc/kompoz, ref: '${{ steps.kompoz.outputs.ref }}', path: kompoz }
       - uses: actions/setup-java@v6
@@ -205,7 +205,7 @@ jobs:
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the APK is unsigned"
           fi
       - name: Build
-        working-directory: AirLink/app/android
+        working-directory: Konrul/app/android
         env:
           AIRLINK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           AIRLINK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -217,15 +217,15 @@ jobs:
           apk=$(ls app/build/outputs/apk/github/release/*.apk | head -1)
           mkdir -p ../../dist ../../play
           case "$apk" in
-            *unsigned*) cp "$apk" "../../dist/AirLink-$version-android-arm64-unsigned.apk" ;;
-            *) cp "$apk" "../../dist/AirLink-$version-android-arm64.apk" ;;
+            *unsigned*) cp "$apk" "../../dist/Konrul-$version-android-arm64-unsigned.apk" ;;
+            *) cp "$apk" "../../dist/Konrul-$version-android-arm64.apk" ;;
           esac
-          cp app/build/outputs/bundle/playRelease/*.aab "../../play/AirLink-$version-play.aab"
+          cp app/build/outputs/bundle/playRelease/*.aab "../../play/Konrul-$version-play.aab"
       - uses: actions/upload-artifact@v7
-        with: { name: android, path: AirLink/dist/*.apk, retention-days: 7 }
+        with: { name: android, path: Konrul/dist/*.apk, retention-days: 7 }
       # (for the Play Console, not the GitHub release)
       - uses: actions/upload-artifact@v7
-        with: { name: android-play, path: AirLink/play/*.aab, retention-days: 7 }
+        with: { name: android-play, path: Konrul/play/*.aab, retention-days: 7 }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -247,7 +247,7 @@ jobs:
           mkdir files
           # (windows-build's zip is without the signed package: windows has the one with it; Play's
           # bundle is for the Play Console)
-          find artifacts -type f ! -name airlink-linux.tar.gz ! -path 'artifacts/windows-build/*' ! -path 'artifacts/windows-shell/*' \
+          find artifacts -type f ! -name konrul-linux.tar.gz ! -path 'artifacts/windows-build/*' ! -path 'artifacts/windows-shell/*' \
             ! -path 'artifacts/android-play/*' \
             -exec cp {} files/ \;
           (cd files && sha256sum * > SHA256SUMS)

@@ -9,6 +9,7 @@ pub mod identity;
 pub mod node;
 pub mod pairing;
 pub mod protocol;
+pub mod rename;
 pub mod tls;
 pub mod trust;
 

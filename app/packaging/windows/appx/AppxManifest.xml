@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Packaged (sideloaded) AirLink: package identity for the restricted phone-line API that makes
+<!-- Packaged (sideloaded) Konrul: package identity for the restricted phone-line API that makes
      this PC the phone's Bluetooth hands-free unit during calls. Registered from the unzipped
      folder by install-package.cmd (Windows Developer Mode); no Store submission. -->
 <Package
@@ -26,16 +26,16 @@
     <Resource Language="tr-tr"/>
   </Resources>
   <Applications>
-    <Application Id="AirLink" Executable="airlink.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="AirLink" Executable="konrul.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Konrul" Description="Konrul"
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
         BackgroundColor="transparent"/>
       <Extensions>
-        <!-- `airlink-pkg` in a console starts the packaged app with the caller's environment
+        <!-- `konrul-pkg` in a console starts the packaged app with the caller's environment
              (diagnose-package.cmd uses it for the log). -->
-        <uap3:Extension Category="windows.appExecutionAlias" Executable="airlink.exe" EntryPoint="Windows.FullTrustApplication">
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="konrul.exe" EntryPoint="Windows.FullTrustApplication">
           <uap3:AppExecutionAlias>
-            <desktop:ExecutionAlias Alias="airlink-pkg.exe"/>
+            <desktop:ExecutionAlias Alias="konrul-pkg.exe"/>
           </uap3:AppExecutionAlias>
         </uap3:Extension>
       </Extensions>

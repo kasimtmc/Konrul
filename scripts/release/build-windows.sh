@@ -11,9 +11,9 @@ mkdir -p "$dist"
 cmake -S "$root/app" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$root/../kompoz/cmake/mingw-w64-x86_64.cmake"
 cmake --build "$build"
-x86_64-w64-mingw32-strip "$build/airlink.exe"
+x86_64-w64-mingw32-strip "$build/konrul.exe" "$build/airlink.exe"
 
-zip="$dist/AirLink-$version-windows-x64.zip"
+zip="$dist/Konrul-$version-windows-x64.zip"
 AIRLINK_WINDOWS_BUILD="$build" python3 "$root/app/packaging/windows/package.py" "$zip"
 
 ls -la "$zip"

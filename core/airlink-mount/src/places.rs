@@ -151,13 +151,17 @@ fn without_kde(text: &str, id: &str) -> Option<String> {
 // GTK's bookmarks have no room for a mark: the line added is remembered beside AirLink's runtime
 // files, so the same line is the one taken out.
 fn gtk_note(account: &str) -> Option<PathBuf> {
+    gtk_note_in("konrul", account)
+}
+
+fn gtk_note_in(folder: &str, account: &str) -> Option<PathBuf> {
     let base = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)?;
     let safe: String = account
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
     Some(
-        base.join("airlink")
+        base.join(folder)
             .join("drives")
             .join(format!(".gtk-{safe}")),
     )
@@ -170,7 +174,8 @@ fn remember_gtk(account: &str, line: &str) {
 }
 
 fn forget_gtk(account: &str) -> Option<String> {
-    let note = gtk_note(account)?;
+    // (or AirLink's, before 0.5.6)
+    let note = [gtk_note(account), gtk_note_in("airlink", account)].into_iter().flatten().find(|n| n.exists())?;
     let line = std::fs::read_to_string(&note).ok()?;
     let _ = std::fs::remove_file(&note);
     Some(line)

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <atomic>
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <filesystem>
@@ -442,16 +443,18 @@ std::string hostBinary() {
     return ec ? std::string() : exe.string();
 }
 
-// The released panel widget starts AirLink with the binary named here
-// (~/.local/state/airlink/launcher); a Flatpak's widget finds it through flatpak itself.
+// The released panel widget starts Konrul with the binary named here
+// (~/.local/state/konrul/launcher; AirLink's, before 0.5.6, under airlink/); a Flatpak's widget
+// finds it through flatpak itself.
 void recordLauncher() {
     std::string bin = hostBinary();
     if (bin.empty() || std::getenv("KOMPOZ_HEADLESS")) return;
     const char* state = std::getenv("XDG_STATE_HOME");
     const char* home = std::getenv("HOME");
     std::filesystem::path dir = state && *state ? std::filesystem::path(state) : std::filesystem::path(home ? home : "") / ".local/state";
-    dir /= "airlink";
     std::error_code ec;
+    std::filesystem::remove_all(dir / "airlink", ec);
+    dir /= "konrul";
     std::filesystem::create_directories(dir, ec);
     std::ofstream(dir / "launcher", std::ios::trunc) << bin << "\n";
 }
@@ -525,6 +528,72 @@ void serve() {
     }).detach();
 }
 
+std::filesystem::path hostDataHome();
+std::filesystem::path desktopDir();
+std::filesystem::path autostartFile();
+
+// The app was called AirLink until 0.5.6, its binary `airlink`: an AirLink that updated itself to
+// Konrul left the old names behind. The AppImage's file is renamed Konrul-x86_64.AppImage; the
+// release archive's `airlink` (a link to `konrul`, for the old updater) goes; the .deb's binary is
+// /opt/konrul/konrul. The entries that start the app (menus, file managers, shortcuts, the phone
+// apps' launchers, start at login, the panel widget) are pointed at the new one.
+void moveFromAirLink() {
+    if (std::getenv("FLATPAK_ID") || std::getenv("KOMPOZ_HEADLESS")) return;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::string bin = hostBinary();
+    std::vector<std::string> olds;
+    fs::path shim;
+    if (const char* image = std::getenv("APPIMAGE"); image && *image) {
+        fs::path from(image);
+        std::string name = from.filename().string();
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        fs::path to = from.parent_path() / "Konrul-x86_64.AppImage";
+        if (name.starts_with("airlink") && !fs::exists(to, ec)) {
+            fs::rename(from, to, ec);
+            if (!ec) {
+                olds.push_back(from.string());
+                bin = to.string();
+                setenv("APPIMAGE", bin.c_str(), 1);  // (where this run's own update writes, too)
+            }
+        }
+    } else if (!bin.empty()) {
+        fs::path dir = fs::path(bin).parent_path();
+        if (fs::is_symlink(dir / "airlink", ec)) {
+            shim = dir / "airlink";
+            olds.push_back(shim.string());
+        }
+        if (bin.starts_with("/opt/konrul/") || bin == "/usr/bin/konrul") {
+            olds.push_back("/opt/airlink/airlink");
+            olds.push_back("/usr/bin/airlink");
+        }
+    }
+    if (olds.empty() || bin.empty()) return;
+    auto rewrite = [&](const fs::path& file) {
+        if (!fs::is_regular_file(file, ec) || fs::file_size(file, ec) > 256 * 1024) return;
+        std::ifstream in(file, std::ios::binary);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        bool changed = false;
+        for (const auto& old : olds)
+            for (size_t at; (at = text.find(old)) != std::string::npos; changed = true) text.replace(at, old.size(), bin);
+        if (changed) std::ofstream(file, std::ios::binary | std::ios::trunc) << text;  // (its permissions stay)
+    };
+    auto rewriteAll = [&](const fs::path& dir, bool onlyOurs) {
+        for (const auto& entry : fs::directory_iterator(dir, ec))
+            if (!onlyOurs || entry.path().filename().string().find("airlink") != std::string::npos) rewrite(entry.path());
+    };
+    fs::path data = hostDataHome();
+    rewriteAll(data / "applications", true);
+    rewriteAll(desktopDir(), true);
+    rewriteAll(data / "kio/servicemenus", true);
+    rewriteAll(data / "kglobalaccel", true);
+    rewriteAll(data / "nautilus/scripts", false);
+    rewrite(autostartFile());
+    rewrite(data / "plasma/plasmoids/dev.airlink.panel/contents/ui/main.qml");
+    if (!shim.empty()) fs::remove(shim, ec);
+}
+
 }  // namespace
 
 void handleLaunch(int argc, char** argv) {
@@ -549,6 +618,7 @@ void handleLaunch(int argc, char** argv) {
     }
     serve();
     serveApi();  // (plyGround's apps: docs/desktop-api.md)
+    moveFromAirLink();
     recordLauncher();
     if (startAtLogin()) setStartAtLogin(true);  // (kept pointing at this binary)
     if (panel) deliverPanel(*panel);
@@ -697,8 +767,8 @@ DWORD runPowerShell(const std::wstring& script) {
     return code;
 }
 
-// Windows 11's new right-click menu: airlink_shell.dll's commands, which it shows only for a
-// package's. The sparse package (shell\AppxManifest.xml, or shell\airlink-shell.msix when signed)
+// Windows 11's new right-click menu: konrul_shell.dll's commands, which it shows only for a
+// package's. The sparse package (shell\AppxManifest.xml, or shell\konrul-shell.msix when signed)
 // gives the install folder that identity. Registered again when AirLink's folder or version
 // changes (a PowerShell run, on a thread: seconds); where it can't be (unsigned without Developer
 // Mode, Windows 10), the classic menu's entries stay the only ones.
@@ -707,16 +777,16 @@ void registerShellPackage() {
     if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
     std::wstring dir(exe);
     dir.resize(dir.find_last_of(L'\\'));
-    std::wstring manifest = dir + L"\\shell\\AppxManifest.xml", msix = dir + L"\\shell\\airlink-shell.msix";
+    std::wstring manifest = dir + L"\\shell\\AppxManifest.xml", msix = dir + L"\\shell\\konrul-shell.msix";
     bool signedPackage = GetFileAttributesW(msix.c_str()) != INVALID_FILE_ATTRIBUTES;
     if (!signedPackage && GetFileAttributesW(manifest.c_str()) == INVALID_FILE_ATTRIBUTES) return;
-    if (GetFileAttributesW((dir + L"\\airlink_shell.dll").c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    if (GetFileAttributesW((dir + L"\\konrul_shell.dll").c_str()) == INVALID_FILE_ATTRIBUTES) return;
     OSVERSIONINFOEXW version{.dwOSVersionInfoSize = sizeof(version), .dwBuildNumber = 22000};
     if (!VerifyVersionInfoW(&version, VER_BUILDNUMBER, VerSetConditionMask(0, VER_BUILDNUMBER, VER_GREATER_EQUAL))) return;
     std::wstring stamp = dir + L"|" AIRLINK_VERSION;
     wchar_t done[1024];
     DWORD size = sizeof(done);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\AirLink", L"ShellPackage", RRF_RT_REG_SZ, nullptr, done, &size) == ERROR_SUCCESS && stamp == done)
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Konrul", L"ShellPackage", RRF_RT_REG_SZ, nullptr, done, &size) == ERROR_SUCCESS && stamp == done)
         return;
     std::thread([dir, manifest, msix, signedPackage, stamp] {
         // ('' in PowerShell's single quotes: a quote)
@@ -731,12 +801,13 @@ void registerShellPackage() {
         // manifest unsigned, which Windows takes in Developer Mode only.
         bool done = signedPackage && runPowerShell(remove + add) == 0;
         if (!done && GetFileAttributesW(manifest.c_str()) != INVALID_FILE_ATTRIBUTES) done = runPowerShell(remove + registerUnsigned) == 0;
-        if (done) setRegistryString(HKEY_CURRENT_USER, L"Software\\AirLink", L"ShellPackage", stamp);
+        if (done) setRegistryString(HKEY_CURRENT_USER, L"Software\\Konrul", L"ShellPackage", stamp);
     }).detach();
 }
 
 void unregisterShell() {
     runPowerShell(L"Get-AppxPackage com.plyg.AirLink.Shell | Remove-AppxPackage");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\Konrul", L"ShellPackage");
     RegDeleteKeyValueW(HKEY_CURRENT_USER, L"Software\\AirLink", L"ShellPackage");
     for (const wchar_t* type : {L"*", L"Directory"})
         RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + type + L"\\shell\\AirLink").c_str());
@@ -782,6 +853,67 @@ void startHotkeys() {
     CloseHandle(ready);
 }
 
+// The app was called AirLink until 0.5.6 (airlink.exe in Programs\AirLink): the phone apps'
+// shortcuts it made (the Start menu's AirLink folder, the desktop) are pointed at this .exe and
+// their icons' new folder, the Start menu's go to a Konrul folder; the old registry key goes.
+void moveFromAirLink() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    wchar_t exe[MAX_PATH];
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return;
+    auto known = [](REFKNOWNFOLDERID id) {
+        PWSTR p = nullptr;
+        fs::path out = SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p)) ? fs::path(p) : fs::path();
+        CoTaskMemFree(p);
+        return out;
+    };
+    // (the zip's airlink.exe, which started this one for AirLink's updater: it has ended by now, or
+    // soon; and an AirLink's own left in this folder)
+    fs::path launcher = fs::path(exe).parent_path() / L"airlink.exe";
+    for (int tries = 0; tries < 20 && fs::exists(launcher, ec) && !DeleteFileW(launcher.c_str()); ++tries) Sleep(100);
+    fs::path local = known(FOLDERID_LocalAppData), programs = known(FOLDERID_Programs), desktop = known(FOLDERID_Desktop);
+    fs::path oldIcons = local / L"AirLink" / L"app-icons", newIcons = local / L"Konrul" / L"app-icons";
+    if (!local.empty() && fs::is_directory(oldIcons, ec) && !fs::exists(newIcons, ec)) {
+        fs::create_directories(newIcons.parent_path(), ec);
+        fs::rename(oldIcons, newIcons, ec);
+        fs::remove(local / L"AirLink", ec);  // (when empty)
+    }
+    // (a link of AirLink's: its target airlink.exe; written again at `to`)
+    auto retarget = [&](const fs::path& link, const fs::path& to) {
+        IShellLinkW* shell = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shell)))) return;
+        IPersistFile* file = nullptr;
+        wchar_t target[MAX_PATH] = {}, icon[MAX_PATH] = {};
+        int iconIndex = 0;
+        if (SUCCEEDED(shell->QueryInterface(IID_PPV_ARGS(&file))) && SUCCEEDED(file->Load(link.c_str(), STGM_READ)) &&
+            SUCCEEDED(shell->GetPath(target, MAX_PATH, nullptr, SLGP_RAWPATH)) && _wcsicmp(fs::path(target).filename().c_str(), L"airlink.exe") == 0) {
+            shell->SetPath(exe);
+            if (SUCCEEDED(shell->GetIconLocation(icon, MAX_PATH, &iconIndex))) {
+                std::wstring i(icon);
+                const std::wstring from = L"\\AirLink\\app-icons\\";
+                if (size_t at = i.find(from); at != std::wstring::npos) {
+                    i.replace(at, from.size(), L"\\Konrul\\app-icons\\");
+                    shell->SetIconLocation(i.c_str(), iconIndex);
+                }
+            }
+            fs::create_directories(to.parent_path(), ec);
+            if (SUCCEEDED(file->Save(to.c_str(), TRUE)) && to != link) fs::remove(link, ec);
+        }
+        if (file) file->Release();
+        shell->Release();
+    };
+    bool initialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+    if (!programs.empty())
+        for (const auto& entry : fs::directory_iterator(programs / L"AirLink", ec))
+            if (entry.path().extension() == L".lnk") retarget(entry.path(), programs / L"Konrul" / entry.path().filename());
+    if (!programs.empty()) fs::remove(programs / L"AirLink", ec);  // (when empty)
+    if (!desktop.empty())
+        for (const auto& entry : fs::directory_iterator(desktop, ec))
+            if (entry.path().extension() == L".lnk") retarget(entry.path(), entry.path());
+    if (initialized) CoUninitialize();
+    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\AirLink");  // (the shell package's stamp; the installer's own went with it)
+}
+
 }  // namespace
 
 void handleLaunch(int argc, char** argv) {
@@ -814,6 +946,7 @@ void handleLaunch(int argc, char** argv) {
     if (another) std::exit(0);  // it never answered; don't run the same identity twice
     serve();
     serveApi();  // (plyGround's apps: docs/desktop-api.md)
+    moveFromAirLink();
     registerShell();
     registerShellPackage();
     startHotkeys();  // (the app sets their keys: setShortcutKeys)
@@ -894,7 +1027,7 @@ std::wstring loginCommand() {
         PWSTR apps = nullptr;
         std::wstring alias;
         if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &apps)))
-            alias = std::wstring(apps) + L"\\Microsoft\\WindowsApps\\airlink-pkg.exe";
+            alias = std::wstring(apps) + L"\\Microsoft\\WindowsApps\\konrul-pkg.exe";
         CoTaskMemFree(apps);
         if (!alias.empty()) return L"\"" + alias + L"\" --background";
     }
@@ -1533,7 +1666,7 @@ void advancedSetupResult(bool, const std::string&) {}
 void helperStarted(bool, const std::string&) {}
 void watchClipboardInBackground() {}
 
-void log(const std::string& line) { std::fprintf(stderr, "airlink: %s\n", line.c_str()); }
+void log(const std::string& line) { std::fprintf(stderr, "konrul: %s\n", line.c_str()); }
 
 // ---- Phone notifications: the computer only shows them ---------------------------------------
 
@@ -1938,7 +2071,7 @@ std::string makePhoneAppShortcut(const std::string& label, const std::string& co
     if (!iconPng.empty()) {
         PWSTR local = nullptr;
         if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
-            auto ico = std::filesystem::path(local) / L"AirLink" / L"app-icons" / (pathOf(id).wstring() + L".ico");
+            auto ico = std::filesystem::path(local) / L"Konrul" / L"app-icons" / (pathOf(id).wstring() + L".ico");
             uint32_t size = uint32_t(iconPng.size());
             std::string bytes = {0, 0, 1, 0, 1, 0};                  // ICONDIR: an icon, one image
             bytes += std::string{0, 0, 0, 0, 1, 0, 32, 0};          // 256x256 (0), no palette, 1 plane, 32 bits
@@ -1954,7 +2087,7 @@ std::string makePhoneAppShortcut(const std::string& label, const std::string& co
     std::wstring name = pathOf(label).wstring();
     for (wchar_t& c : name)
         if (wcschr(L"\\/:*?\"<>|", c)) c = L'_';
-    std::filesystem::path link = std::filesystem::path(folder) / (onDesktop ? std::filesystem::path() : std::filesystem::path(L"AirLink")) / (name + L".lnk");
+    std::filesystem::path link = std::filesystem::path(folder) / (onDesktop ? std::filesystem::path() : std::filesystem::path(L"Konrul")) / (name + L".lnk");
     CoTaskMemFree(folder);
     std::error_code ec;
     std::filesystem::create_directories(link.parent_path(), ec);
@@ -2055,7 +2188,7 @@ std::string updateKind() {
     if (std::getenv("FLATPAK_ID")) return "flatpak";
     if (const char* image = std::getenv("APPIMAGE"); image && *image) return "appimage";
     std::string bin = thisBinary();
-    if (bin.starts_with("/opt/airlink/")) return "deb";
+    if (bin.starts_with("/opt/konrul/") || bin.starts_with("/opt/airlink/")) return "deb";
     auto dir = std::filesystem::path(bin).parent_path();
     std::error_code ec;
     // A build from the source tree (CMake's build folder): not replaced by a release.
@@ -2092,7 +2225,7 @@ std::string applyUpdate(const std::string& kind, const std::vector<std::string>&
                                          : runAndWait({"pkexec", "dpkg", "-i", deb});
         if (code == 126 || code == 127) return tr("yetki verilmedi");
         if (code != 0) return trf("paket kurulamadı (çıkış kodu {})", code);
-        restartAs("/usr/bin/airlink");
+        restartAs("/usr/bin/konrul");
         return {};
     }
     if (kind == "tar") {
@@ -2165,11 +2298,11 @@ std::string applyUpdate(const std::string& kind, const std::vector<std::string>&
         // PowerShell waits for this process, unpacks the zip over its folder and starts it again.
         auto dir = std::filesystem::path(exePath()).parent_path();
         std::wstring ps = L"$p=" + std::to_wstring(GetCurrentProcessId()) + L"; while (Get-Process -Id $p -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 200 }; "
-                          L"$t=Join-Path $env:TEMP 'airlink-update'; Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue; "
+                          L"$t=Join-Path $env:TEMP 'konrul-update'; Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue; "
                           L"Expand-Archive -Force -LiteralPath '" + wide(file) + L"' -DestinationPath $t; "
                           L"$s=(Get-ChildItem $t -Directory | Select-Object -First 1).FullName; if (-not $s) { $s=$t }; "
                           L"Copy-Item -Recurse -Force (Join-Path $s '*') '" + dir.wstring() + L"'; "
-                          L"Start-Process -FilePath '" + (dir / L"airlink.exe").wstring() + L"' -ArgumentList '--background'";
+                          L"Start-Process -FilePath '" + (dir / L"konrul.exe").wstring() + L"' -ArgumentList '--background'";
         if (!spawnDetached(L"powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"" + ps + L"\"")) return tr("güncelleme başlatılamadı");
         return {};
     }

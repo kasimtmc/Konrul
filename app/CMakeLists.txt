@@ -99,6 +99,8 @@ if(ANDROID)
     endif()
 else()
     add_executable(airlink ${AIRLINK_SOURCES} src/platform_desktop.cpp src/phone_network_desktop.cpp src/api_server.cpp src/media_info.cpp)
+    # The program is `konrul` (`airlink` until 0.5.6; the target keeps its name).
+    set_target_properties(airlink PROPERTIES OUTPUT_NAME konrul)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(airlink PRIVATE src/call_audio_linux.cpp src/desktop_audio_capture.cpp)
         target_link_libraries(airlink PRIVATE PkgConfig::PULSE_SIMPLE)
@@ -131,10 +133,17 @@ if(NOT ANDROID)
     kompoz_copy_assets(${AIRLINK_TARGET})
 endif()
 if(WIN32)
-    # Windows 11's new right-click menu: Explorer loads this (next to airlink.exe) through the
+    # Windows 11's new right-click menu: Explorer loads this (next to konrul.exe) through the
     # sparse package's COM server.
     add_library(airlink_shell SHARED src/shell_menu_windows.cpp)
-    set_target_properties(airlink_shell PROPERTIES PREFIX "" OUTPUT_NAME airlink_shell)
+    set_target_properties(airlink_shell PROPERTIES PREFIX "" OUTPUT_NAME konrul_shell)
+    # airlink.exe in the zip: AirLink before 0.5.6 updated a zip install by unpacking the new zip
+    # over its folder and starting airlink.exe; this one starts konrul.exe (which then removes it).
+    add_executable(airlink_launcher WIN32 src/launcher_windows.c)
+    set_target_properties(airlink_launcher PROPERTIES OUTPUT_NAME airlink)
+    if(MINGW)
+        target_link_options(airlink_launcher PRIVATE -static -municode)
+    endif()
     target_link_libraries(airlink_shell PRIVATE ole32 uuid shell32)
     if(MINGW)
         target_link_options(airlink_shell PRIVATE -static -Wl,--kill-at)

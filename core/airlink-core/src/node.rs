@@ -60,19 +60,14 @@ impl NodeConfig {
     pub fn with_defaults(data_dir: Option<PathBuf>) -> Result<Self> {
         let data_dir = match data_dir {
             Some(d) => d,
-            None => directories::ProjectDirs::from("dev", "AirLink", "AirLink")
-                .context("cannot determine config directory")?
-                .data_dir()
-                .to_path_buf(),
+            None => {
+                let d = crate::rename::data_dir().context("cannot determine config directory")?;
+                // (AirLink's folders, the first time Konrul starts)
+                crate::rename::migrate(&d);
+                d
+            }
         };
-        let download_dir = directories::UserDirs::new()
-            .and_then(|u| {
-                u.download_dir()
-                    .map(|d| d.to_path_buf())
-                    .or_else(|| Some(u.home_dir().to_path_buf()))
-            })
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("AirLink");
+        let download_dir = crate::rename::download_dir();
         let device_name = read_saved_name(&data_dir).unwrap_or_else(|| {
             hostname::get()
                 .ok()

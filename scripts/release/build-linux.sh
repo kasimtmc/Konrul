@@ -11,10 +11,10 @@ cmake -S "$root/app" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DKOMPOZ_VE
     -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
     -DKOMPOZ_WITH_JPEG=ON -DKOMPOZ_WITH_WEBP=ON -DKOMPOZ_WITH_CURL=ON
 cmake --build "$build"
-strip "$build/airlink"
+strip "$build/konrul"
 # What it needs of the system's C library: glibc 2.35 (Ubuntu 22.04) at most.
-need="$(objdump -T "$build/airlink" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
+need="$(objdump -T "$build/konrul" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
 echo "Needs $need"
 printf '%s\n' "$need" GLIBC_2.35 | sort -VC || { echo "Needs a newer glibc than 2.35: $need" >&2; exit 1; }
-! objdump -T "$build/airlink" | grep -q 'GLIBCXX_\|CXXABI_' || { echo "Links the system's libstdc++" >&2; exit 1; }
-echo "$build/airlink"
+! objdump -T "$build/konrul" | grep -q 'GLIBCXX_\|CXXABI_' || { echo "Links the system's libstdc++" >&2; exit 1; }
+echo "$build/konrul"

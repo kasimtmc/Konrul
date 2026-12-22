@@ -71,7 +71,10 @@ fn cache_dir() -> Result<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
         .ok_or_else(|| anyhow!("no cache folder"))?;
-    Ok(base.join("airlink").join("drives"))
+    // (AirLink's, before 0.5.6: only a cache)
+    let _ = std::fs::remove_dir_all(base.join("airlink").join("drives"));
+    let _ = std::fs::remove_dir(base.join("airlink"));
+    Ok(base.join("konrul").join("drives"))
 }
 
 fn sanitize(s: &str) -> String {
