@@ -222,7 +222,8 @@ pub(crate) fn forget(session: Session, path: &Path) {
 pub(crate) fn retire_old_roots(old: &Path) {
     let Ok(entries) = std::fs::read_dir(old) else { return };
     for root in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
-        if first_unsent(&root).is_some() {
+        // (only AirLink's sync roots, all sent up: not a folder of the user's own that has its name)
+        if !is_sync_root(&root) || first_unsent(&root).is_some() {
             continue;
         }
         unsafe {
@@ -231,6 +232,22 @@ pub(crate) fn retire_old_roots(old: &Path) {
         let _ = std::fs::remove_dir_all(&root);
     }
     let _ = std::fs::remove_dir(old);
+}
+
+/// A folder registered as a Cloud Files sync root (a mounted drive's, before or now).
+fn is_sync_root(dir: &Path) -> bool {
+    let mut info = [0u8; 4096];
+    let mut length = 0u32;
+    unsafe {
+        CfGetSyncRootInfoByPath(
+            PCWSTR(wide(dir).as_ptr()),
+            CF_SYNC_ROOT_INFO_BASIC,
+            info.as_mut_ptr().cast(),
+            info.len() as u32,
+            Some(&mut length),
+        )
+        .is_ok()
+    }
 }
 
 /// The first file or folder under `dir` that isn't an in-sync placeholder (not sent up yet).

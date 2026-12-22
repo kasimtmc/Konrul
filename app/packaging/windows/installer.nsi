@@ -91,7 +91,19 @@ Function RemoveAirLink
   ; (Explorer may hold the shell extension loaded: removed at the next restart then)
   Delete /REBOOTOK "$0\airlink_shell.dll"
   Delete /REBOOTOK "$0\airlink_shell.old"
-  Delete "$0\airlink.exe"
+  ; (the AirLink taskkill closed may hold airlink.exe a while longer: up to 10 s, else at restart)
+  StrCpy $1 0
+  exe:
+    ClearErrors
+    Delete "$0\airlink.exe"
+    IfErrors 0 exe_gone
+    IntOp $1 $1 + 1
+    IntCmp $1 40 exe_late
+    Sleep 250
+    Goto exe
+  exe_late:
+    Delete /REBOOTOK "$0\airlink.exe"
+  exe_gone:
   Delete "$0\libEGL.dll"
   Delete "$0\libGLESv2.dll"
   Delete "$0\LICENSE.txt"

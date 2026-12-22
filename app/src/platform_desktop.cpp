@@ -871,6 +871,13 @@ void moveFromAirLink() {
     // soon; and an AirLink's own left in this folder)
     fs::path launcher = fs::path(exe).parent_path() / L"airlink.exe";
     for (int tries = 0; tries < 20 && fs::exists(launcher, ec) && !DeleteFileW(launcher.c_str()); ++tries) Sleep(100);
+    // (the zip over AirLink's folder left its shell extension: Explorer may hold it loaded, then it
+    // goes at the next restart)
+    for (const wchar_t* name : {L"airlink_shell.dll", L"airlink_shell.old"}) {
+        fs::path dll = fs::path(exe).parent_path() / name;
+        if (fs::exists(dll, ec) && !DeleteFileW(dll.c_str()))
+            MoveFileExW(dll.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+    }
     fs::path local = known(FOLDERID_LocalAppData), programs = known(FOLDERID_Programs), desktop = known(FOLDERID_Desktop);
     fs::path oldIcons = local / L"AirLink" / L"app-icons", newIcons = local / L"Konrul" / L"app-icons";
     if (!local.empty() && fs::is_directory(oldIcons, ec) && !fs::exists(newIcons, ec)) {
