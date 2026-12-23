@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/kasimtmc/Konrul/releases/latest"><img src="https://img.shields.io/github/v/release/kasimtmc/Konrul?label=indir&color=4f46e5" alt="İndir"></a>
   <img src="https://img.shields.io/badge/platformlar-Linux%20%C2%B7%20Windows%20%C2%B7%20Android-555" alt="Linux, Windows, Android">
-  <a href="https://plyground.org/airlink/tr/"><img src="https://img.shields.io/badge/site-plyground.org%2Fairlink-555" alt="Site"></a>
+  <a href="https://plyground.org/konrul/tr/"><img src="https://img.shields.io/badge/site-plyground.org%2Fkonrul-555" alt="Site"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-Sustainable%20Use%201.0-555" alt="Lisans"></a>
 </p>
 <p align="center"><a href="README.md">English</a> · <b>Türkçe</b></p>
@@ -331,7 +331,7 @@ Konrul ardından kabuk kullanıcısı olarak küçük bir yardımcı başlatır.
 
 ## Diğer uygulamalar için API
 
-Aynı cihazdaki uygulamalar Konrul'u yerel API'si üzerinden kullanabilir: eşleşmiş cihazları listelemek, dosya göndermek, başka bir cihazın dosyalarını, fotoğraflarını ve müziğini gezmek ve bunları indirmeden çalmak. plyGround'un uygulamaları bunu serbestçe kullanır. Diğer uygulamalar için kullanıcının **Ayarlar → Diğer uygulamalar** anahtarını açması ve o uygulamaya izin vermesi gerekir. Ayrıntılar: [docs/api](docs/api/README.tr.md) ya da [plyground.org/airlink/tr/api.html](https://plyground.org/airlink/tr/api.html).
+Aynı cihazdaki uygulamalar Konrul'u yerel API'si üzerinden kullanabilir: eşleşmiş cihazları listelemek, dosya göndermek, başka bir cihazın dosyalarını, fotoğraflarını ve müziğini gezmek ve bunları indirmeden çalmak. plyGround'un uygulamaları bunu serbestçe kullanır. Diğer uygulamalar için kullanıcının **Ayarlar → Diğer uygulamalar** anahtarını açması ve o uygulamaya izin vermesi gerekir. Ayrıntılar: [docs/api](docs/api/README.tr.md) ya da [plyground.org/konrul/tr/api.html](https://plyground.org/konrul/tr/api.html).
 
 ## Komut satırı aracı
 
