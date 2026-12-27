@@ -29,7 +29,7 @@ def call(id, method, params={}):
         if line.get("id") == id:
             return line
 
-print(call(1, "hello", {"name": "My App", "scopes": ["basic"]}))
+print(call(1, "hello", {"name": "My App", "scopes": {"basic": "To send the exported video to your phone"}}))
 print(call(2, "devices"))
 ```
 
@@ -53,7 +53,7 @@ val uri = Uri.parse("content://com.plyg.airlink.api")
 fun call(line: String): String? =  // on a worker thread: it waits for the answer
     context.contentResolver.call(uri, "request", line, null)?.getString("response")
 
-val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes":["basic"]}}""")
+val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes":{"basic":"To send photos to your computer"}}}""")
 ```
 
 - Declare the provider in your manifest so that Android 11 and later let your app see it:
@@ -66,6 +66,35 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes"
   - Up to 1000 events are kept for your app.
 - Konrul doesn't need to be on screen: its background service answers.
 
+#### plyGround apps: what a fling sends
+
+When the phone is flung, Konrul sends what the app on screen shows. Konrul only tells that the phone was flung; a
+plyGround app (Sergi, Raf, Tını) on screen answers with what to send, whether the accessibility service is on or off:
+
+- Konrul sends the ordered broadcast `com.plyg.airlink.action.FLUNG`, which only holders of the signature permission
+  `com.plyg.permission.AIRLINK_API` receive.
+- The app registers its receiver only while it is on screen (`onResume` to `onPause`), with that permission and
+  `RECEIVER_EXPORTED` on Android 13 and later. So only the app on screen gets it:
+
+  ```kotlin
+  val flung = object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) {
+          resultCode = Activity.RESULT_OK
+          setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to arrayListOf(shownUri.toString())))
+      }
+  }
+  // onResume:
+  ContextCompat.registerReceiver(this, flung, IntentFilter("com.plyg.airlink.action.FLUNG"),
+      "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED)
+  // onPause:
+  unregisterReceiver(flung)
+  ```
+- The answer: `RESULT_OK` and `com.plyg.airlink.extra.URIS`, a string list of `content://` or `file://` URIs Konrul can
+  read. An empty list means nothing to send (Konrul then sends what plays, or says there was nothing). Answer in
+  `onReceive` itself.
+- If no app answers, Konrul goes on as for any app: with the accessibility service it reads the screen, and asks an
+  older plyGround app its `content://<package>.airlink/shown` provider (rows with a `uri` column).
+
 ## Lines
 
 - **Request:** `{"id": <any JSON value>, "method": "<name>", "params": {…}}`. `params` may be left out.
@@ -76,43 +105,59 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes"
 
 Konrul asks the user before an app can use it.
 
-- **plyGround's own apps** (Sergi, Raf, Tını) need no permission.
+- **plyGround's own apps** (Sergi, Raf, Tını and the ones to come) need no permission, and the **Other apps** setting doesn't concern them.
   - On Android, they are the apps signed with Konrul's key.
-  - On a computer, Konrul recognizes them by their program name (`sergi`, `raf`, `tini`, optionally with a `plyground-` prefix).
-- **Every other app** can use the API only if both of these are true:
+  - On a computer, Konrul recognizes them by their program name (`sergi`, `raf`, `tini`, optionally with a `plyground-` prefix, also as a cargo build such as `sergi-0711691057901d8b`), and any program named `plyground-<name>`; a Flatpak by its `com.plyg.` id.
+- **Every other app** can use the API only if all of these are true:
   1. The user turned on **Settings → Other apps → Let other apps use Konrul**. It is off by default. While it is off, every request answers `apps_disabled`.
-  2. The user allowed that app. Konrul asks the first time the app needs something, with **Allow** and **Decline**, in its window, its tray panel and a notification.
+  2. The app said, in `hello`, which scopes it uses and **why**, for each one. It can use only those scopes (others answer `undeclared`).
+  3. The user allowed it. Konrul shows the app's scopes with its reasons, in its window, its tray panel and a notification, with **Always allow**, **Allow for 30 days** and **Decline**.
+
+If your app can't do its work without a scope the user declined or turned off, that's for your app to handle: Konrul won't ask again.
 
 Konrul tells apps apart like this:
 
 | Platform | What identifies the app |
 |---|---|
-| Linux | Its executable's path, or its Flatpak app id |
-| Windows | Its `.exe` path |
-| Android | Its package name |
+| Linux | Its executable's path, or its Flatpak app id. A script run by an interpreter (Python, Node, a shell, Java and others): the interpreter's path and the script's path (or `-m <module>`); an interpreter running no script file (`-c`, `-e`, a prompt) is refused with `not_allowed`. |
+| Windows | Its `.exe` path. Scripts run by an interpreter are refused (`not_allowed`) for now: package them as an `.exe`. |
+| Android | Its package name and its signing certificate: if another app later takes the same package name, what the user answered is forgotten and Konrul asks again. |
 
-The answer is remembered. The user can remove an app in **Settings → Other apps**; Konrul then asks it again the next time.
+An app that runs from a temporary folder or Downloads (or a folder anyone may write to) is asked with a warning in the question.
+
+The answer is remembered:
+- **Always allow** lasts until the user changes it. **Allow for 30 days** ends after 30 days, and Konrul asks again the next time the app needs it.
+- **Decline** is not asked again.
+- An app that doesn't use Konrul for 60 days loses what it was allowed; Konrul asks again the next time.
+- In **Settings → Other apps** the user sees each app's scopes with its reasons and when each was last used, its recent activity, and can turn each one off or on.
+- There the user can also limit an app to some devices and to some folders (full paths on those devices). A request past them answers `outside_limits`; `devices` and the `devices` event list only the allowed devices; `media.list` pages hold only the items inside the folders (`total` stays the device's count), and `media.thumb` works only for items it listed. A scope turned off answers `denied` and isn't asked again. Removing the app forgets everything; Konrul then asks again.
+- If a later `hello` gives a different reason for an allowed scope, **every** scope the app was allowed is taken away and asked again with the new reasons (`hello` answers `asking`). Declining takes them away for good. A declined scope stays declined.
 
 ### Scopes
 
 | Scope | Methods |
 |---|---|
 | `basic` | `devices`, `subscribe`, `send`, `transfers`, `cancel`, `received` |
-| `files` | `files.*`, `media.*`: browsing, fetching, changing and deleting another device's files; photos, videos, music; streaming |
+| `files` | Looking at and fetching another device's files: `files.list`, `files.thumb`, `files.get`, `files.read`, `files.stream`, `media.*` |
+| `files.write` | Changing another device's files: `files.mkdir`, `files.rename`, `files.delete`, `files.copy`, `files.move`, `files.upload` |
 
 `hello`, `status`, `unsubscribe` and `events` need no scope.
 
 ### hello
 
-Start with `hello`. It names your app in Konrul's question and lists the scopes you want, so the user is asked once:
+Start with `hello`. It names your app in Konrul's question and lists the scopes you use, each with why, in your own words (up to 300 characters). The user reads these reasons:
 
 ```json
-{"id": 1, "method": "hello", "params": {"name": "My App", "scopes": ["basic", "files"]}}
+{"id": 1, "method": "hello", "params": {"name": "My App", "scopes": {
+  "basic": "To send the photos you pick to your computer",
+  "files": "To show your phone's photos so you can pick them"}}}
 ```
 
 ```json
-{"id": 1, "result": {"api_version": 5, "app": "My App", "plyground": false, "state": "asking", "granted": []}}
+{"id": 1, "result": {"api_version": 6, "app": "My App", "plyground": false, "state": "asking", "granted": []}}
 ```
+
+`hello` answers `purpose_required` if `scopes` is missing, is a list, or a scope has no reason, and `unknown_scope` for a scope that doesn't exist. plyGround's apps may still give a plain list (`["basic", "files"]`) or none.
 
 `state` is one of:
 
@@ -120,17 +165,23 @@ Start with `hello`. It names your app in Konrul's question and lists the scopes 
 |---|---|
 | `granted` | Everything asked for is allowed. |
 | `asking` | The user is being asked now. An `access` event comes when they answer. |
-| `denied` | The user declined. Nothing more is asked until they remove the app in Settings. |
+| `denied` | The user declined (or turned off) what you asked for. It isn't asked again until they remove the app in Settings. `granted` still lists what you may use. |
 | `disabled` | "Let other apps use Konrul" is off. |
 
 `granted` lists the scopes allowed so far.
 
-If you skip `hello`, the first request that needs a scope asks for that scope. It answers `asking`.
+Without `hello`, every request that needs a scope answers `undeclared`. So does a request whose scope your `hello` didn't list: send `hello` again with it.
 
 The `access` event is sent to every connection of your app:
 
 ```json
 {"event": "access", "granted": ["basic", "files"], "denied": false}
+```
+
+It also comes when the user turns a scope off or on in Settings, or when 30 days run out (with `granted` then empty; the next request asks again):
+
+```json
+{"event": "access", "granted": ["basic"], "denied": true}
 ```
 
 On Android, read it from `events`.
@@ -161,13 +212,13 @@ On Android, read it from `events`.
 | `direction` | `outgoing` or `incoming`. |
 | `origin` | `api` for transfers an app started, else `airlink`. |
 
-### Another device's files (scope `files`)
+### Another device's files (scopes `files` and `files.write`)
 
 Each of these takes `device`. Paths are the other device's own absolute paths, as `files.list` gives them.
 
 | Method | Params | Result |
 |---|---|---|
-| `files.list` | `path` (`""` for its root) | `{path, root, entries: [{name, dir, size, mtime}]}` |
+| `files.list` | `path` (`""` for its root), `offset` (default 0), `limit` (default: all; on Android at most 2000, a binder answer's limit) | `{path, root, entries: [{name, dir, size, mtime}], offset, total}`: `total` is how many the folder has; ask from `offset + entries.length` for more. |
 | `files.thumb` | `path` (a picture) | `{path, image}`: a small picture, base64. |
 | `files.mkdir` | `path` (the parent folder), `name` | `{changed}`: the folder that changed. |
 | `files.rename` | `path`, `name` | `{changed}` |
@@ -175,7 +226,7 @@ Each of these takes `device`. Paths are the other device's own absolute paths, a
 | `files.copy` / `files.move` | `paths`, `dir` (both on that device) | `{changed}` |
 | `files.get` | `paths`, `dest` (an absolute folder on this device; created if missing) | `{transfer_id}` at once. Then `transfer` events, then a `files.got` event with the final paths. |
 | `files.upload` | `paths` (on this device), `dir` (on that device) | `{transfer_id}` |
-| `files.read` | `path`, `offset` (default 0), `length` (default and at most 524288) | `{path, offset, size, data}`. `data` is base64 and shorter at the file's end; `size` is the whole file's size. |
+| `files.read` | `path`, `offset` (default 0), `length` (default and at most 524288; on Android 262144, a binder answer's limit) | `{path, offset, size, data}`. `data` is base64 and shorter at the file's end; `size` is the whole file's size. |
 | `files.stream` | `path` | `{url, size}`: see "Playing without downloading". |
 
 What can be reached:
@@ -234,7 +285,9 @@ How it works:
 - Konrul reads the file from the other device in 512 KiB pieces as the player asks, one piece ahead.
 
 Things to know:
-- The token is the address's only key. Don't share the address.
+- The token is the address's key. Don't share the address.
+- An address unused 5 minutes after it was given, or 30 minutes after its last request, is gone: ask again.
+- On Linux and Windows only your app can use it (on Linux, programs your app started too, such as a player you run). Konrul looks up the connection's process; another program gets `403`. Android can't look this up: there the address's secrecy and short life protect it.
 - The address works while Konrul runs. Ask again after Konrul restarts.
 - On Android, your app must allow plain HTTP to 127.0.0.1. In `res/xml/network_security_config.xml`:
 
@@ -247,6 +300,28 @@ Things to know:
   ```
 
 - If the other device can't give the first piece, the answer is `502`. If it fails later, the answer ends early.
+
+### Messages between plyGround's apps
+
+Only plyGround's own apps can use these (others get `not_allowed`). An app sends a JSON body to an app on a paired device; Konrul carries it and doesn't look inside. Apps are named by their short name: `tini`, `sergi`, `raf`.
+
+| Method | Params | Result |
+|---|---|---|
+| `apps.send` | `device`, `app`, `body` (any JSON, at most 64 KiB as text), `open` (default false) | `{}` once the other device's Konrul handed it over. |
+| `apps.has` | `device`, `app` | `{installed, running}` |
+
+The app there gets an `apps.message` event on every connection it has (no `subscribe` needed):
+
+```json
+{"event": "apps.message", "device": "<sender's device id>", "app": "tini", "body": {"tini": 1, "play": "…"}}
+```
+
+- If the app isn't running there, `apps.send` answers `not_running`, unless `open` is true: then Konrul starts it.
+  - On a computer, Konrul starts the program where it last saw it connect (or `<app>` / `plyground-<app>` on `PATH`, or its Flatpak) and keeps the message 15 s for it. It arrives as soon as the app makes its first request.
+  - On Android, Konrul sends an explicit broadcast `com.plyg.airlink.action.APP_MESSAGE` to the package `com.plyg.<app>`, which starts its process. Only holders of `com.plyg.permission.AIRLINK_API` can send it. Declare a receiver for it in the manifest. Extras: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (the sender) and `com.plyg.airlink.extra.BODY` (the body as JSON text).
+  - On Android, an app counts as running while it keeps calling Konrul (within 45 s), for example by waiting on `events`.
+- Errors: `not_paired`, `device_offline`, `app_missing` (not installed there), `not_running`, `too_big`, `timeout`.
+- Konrul asks the user nothing for these. Asking whether to accept a device's messages is up to the receiving app.
 
 ## Events
 
@@ -267,8 +342,14 @@ Things to know:
 | `not_ready` | Konrul is still starting. |
 | `apps_disabled` | "Let other apps use Konrul" is off. |
 | `asking` | The user is being asked now. Wait for the `access` event. |
-| `denied` | The user declined your app. |
-| `not_allowed` | Konrul couldn't tell which app you are. |
+| `denied` | The user declined your app, or turned this scope off. |
+| `undeclared` | Your `hello` didn't list this scope (or there was no `hello`). |
+| `purpose_required` | `hello` without a reason for each scope. |
+| `unknown_scope` | `hello` named a scope that doesn't exist. |
+| `outside_limits` | A device or folder the user's limits for your app don't include. |
+| `not_allowed` | Konrul couldn't tell which app you are, or `apps.*` from an app that isn't plyGround's. |
+| `app_missing`, `not_running` | `apps.send` / `apps.has`: that app isn't on that device, or isn't running and `open` wasn't asked. |
+| `too_big` | An `apps.send` body over 64 KiB; on Android, an answer past what a binder call carries (about 1 MB). |
 | `not_paired`, `device_offline`, `no_device` | That device can't be used now. |
 | `read_failed` | A path on this device isn't absolute or doesn't exist. |
 | `write_failed` | `dest` can't be created. |
@@ -290,7 +371,7 @@ pipe.Connect(2000);
 var reader = new StreamReader(pipe, Encoding.UTF8);
 var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
 
-writer.WriteLine("{\"id\":1,\"method\":\"hello\",\"params\":{\"name\":\"My App\",\"scopes\":[\"basic\"]}}");
+writer.WriteLine("{\"id\":1,\"method\":\"hello\",\"params\":{\"name\":\"My App\",\"scopes\":{\"basic\":\"To send reports to your phone\"}}}");
 Console.WriteLine(reader.ReadLine());
 ```
 
@@ -323,10 +404,11 @@ player.play()
 
 ## Versions
 
-`status` and `hello` return `api_version`. Each version only adds to the one before, so an app written for an older version keeps working.
+`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
 
 | Version | Added |
 |---|---|
+| 6 | Other apps must give a reason for each scope in `hello` (`scopes` as an object) and may use only those; the `files.write` scope (changing files was in `files`); allowing for 30 days; turning scopes off in Settings; scripts told apart by their path; Android apps by their signer; 60 days unused; limits (`outside_limits`); short-lived `files.stream` addresses for the app that asked; `undeclared`, `purpose_required`, `unknown_scope`. plyGround's apps are unaffected. Messages between plyGround's apps: `apps.send`, `apps.has`, the `apps.message` event. |
 | 5 | `media.list`, `media.thumb`, `files.read`, `files.stream`, `received`; other apps (`hello`, scopes, the `access` event) |
 | 4 | The API on Linux and Windows; another device's files (`files.*`); phones in `devices` |
 | 3 | Android only: `send`, `transfers`, `cancel`, `devices` for plyGround's apps |

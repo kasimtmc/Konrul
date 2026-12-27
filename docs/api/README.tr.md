@@ -29,7 +29,7 @@ def call(id, method, params={}):
         if line.get("id") == id:
             return line
 
-print(call(1, "hello", {"name": "Uygulamam", "scopes": ["basic"]}))
+print(call(1, "hello", {"name": "Uygulamam", "scopes": {"basic": "Dışa aktarılan videoyu telefonunuza göndermek için"}}))
 print(call(2, "devices"))
 ```
 
@@ -53,7 +53,7 @@ val uri = Uri.parse("content://com.plyg.airlink.api")
 fun call(line: String): String? =  // bir iş parçacığında: yanıtı bekler
     context.contentResolver.call(uri, "request", line, null)?.getString("response")
 
-val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scopes":["basic"]}}""")
+val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scopes":{"basic":"Fotoğrafları bilgisayarınıza göndermek için"}}}""")
 ```
 
 - Android 11 ve sonrası sağlayıcıyı uygulamanıza göstersin diye manifest'e ekleyin:
@@ -66,6 +66,36 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scop
   - Uygulamanız için en çok 1000 olay saklanır.
 - Konrul'un ekranda olması gerekmez; arka plan servisi yanıtlar.
 
+#### plyGround uygulamaları: fırlatmanın gönderdiği
+
+Telefon fırlatılınca Konrul ekrandaki uygulamanın gösterdiğini gönderir. Konrul yalnızca telefonun fırlatıldığını
+söyler; ekrandaki plyGround uygulaması (Sergi, Raf, Tını) neyin gönderileceğini yanıtlar. Erişilebilirlik servisi
+açık da olsa kapalı da olsa böyledir:
+
+- Konrul sıralı `com.plyg.airlink.action.FLUNG` yayınını gönderir; bunu yalnızca `com.plyg.permission.AIRLINK_API`
+  imza iznine sahip uygulamalar alır.
+- Uygulama alıcısını yalnızca ekrandayken (`onResume`'dan `onPause`'a) kaydeder; bu izinle ve Android 13 ve sonrasında
+  `RECEIVER_EXPORTED` ile. Böylece yayını yalnızca ekrandaki uygulama alır:
+
+  ```kotlin
+  val flung = object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) {
+          resultCode = Activity.RESULT_OK
+          setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to arrayListOf(shownUri.toString())))
+      }
+  }
+  // onResume:
+  ContextCompat.registerReceiver(this, flung, IntentFilter("com.plyg.airlink.action.FLUNG"),
+      "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED)
+  // onPause:
+  unregisterReceiver(flung)
+  ```
+- Yanıt: `RESULT_OK` ve `com.plyg.airlink.extra.URIS`, Konrul'un okuyabileceği `content://` ya da `file://`
+  adreslerinin metin listesi. Boş liste gönderilecek bir şey olmadığı anlamına gelir (Konrul o zaman çalanı gönderir
+  ya da bir şey bulunamadığını söyler). Yanıtı `onReceive` içinde verin.
+- Hiçbir uygulama yanıt vermezse Konrul her uygulamadaki gibi devam eder: erişilebilirlik servisi açıksa ekranı okur,
+  eski bir plyGround uygulamasına da `content://<paket>.airlink/shown` sağlayıcısını sorar (`uri` sütunlu satırlar).
+
 ## Satırlar
 
 - **İstek:** `{"id": <herhangi bir JSON değeri>, "method": "<ad>", "params": {…}}`. `params` yazılmayabilir.
@@ -76,43 +106,59 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scop
 
 Bir uygulama Konrul'u kullanmadan önce Konrul kullanıcıya sorar.
 
-- **plyGround'un kendi uygulamaları** (Sergi, Raf, Tını) izin gerektirmez.
+- **plyGround'un kendi uygulamaları** (Sergi, Raf, Tını ve ileride gelecekler) izin gerektirmez; **Diğer uygulamalar** ayarı onları ilgilendirmez.
   - Android'de bunlar Konrul'un anahtarıyla imzalanmış uygulamalardır.
-  - Bilgisayarda Konrul onları program adlarından tanır (`sergi`, `raf`, `tini`; başında `plyground-` olabilir).
-- **Diğer her uygulama** API'yi ancak şu iki koşul birlikte sağlanırsa kullanabilir:
+  - Bilgisayarda Konrul onları program adlarından tanır (`sergi`, `raf`, `tini`; başında `plyground-` olabilir, `sergi-0711691057901d8b` gibi bir cargo derlemesi de sayılır), ayrıca `plyground-<ad>` adlı her programı; bir Flatpak'ı `com.plyg.` kimliğinden.
+- **Diğer her uygulama** API'yi ancak şu koşulların hepsi sağlanırsa kullanabilir:
   1. Kullanıcı **Ayarlar → Diğer uygulamalar → Diğer uygulamalar Konrul'u kullanabilsin** anahtarını açmıştır. Bu anahtar varsayılan olarak kapalıdır; kapalıyken her istek `apps_disabled` yanıtını alır.
-  2. Kullanıcı o uygulamaya izin vermiştir. Uygulama ilk kez bir şey istediğinde Konrul **İzin ver** ve **Reddet** düğmeleriyle sorar: penceresinde, tepsi panelinde ve bir bildirimde.
+  2. Uygulama `hello`'da hangi kapsamları kullandığını ve her birini **ne için** kullandığını bildirmiştir. Yalnızca bu kapsamları kullanabilir (ötekiler `undeclared` yanıtını alır).
+  3. Kullanıcı izin vermiştir. Konrul uygulamanın kapsamlarını gerekçeleriyle birlikte gösterir: penceresinde, tepsi panelinde ve bir bildirimde; **Her zaman izin ver**, **30 gün izin ver** ve **Reddet** seçenekleriyle.
+
+Uygulamanız, kullanıcının reddettiği ya da kapattığı bir kapsam olmadan işini yapamıyorsa bu uygulamanızın sorunudur: Konrul yeniden sormaz.
 
 Konrul uygulamaları şuna göre ayırt eder:
 
 | Platform | Uygulamayı ne tanımlar |
 |---|---|
-| Linux | Programın yolu ya da Flatpak kimliği |
-| Windows | `.exe` dosyasının yolu |
-| Android | Paket adı |
+| Linux | Programın yolu ya da Flatpak kimliği. Bir yorumlayıcının (Python, Node, bir kabuk, Java ve diğerleri) çalıştırdığı betik için yorumlayıcının yolu ve betiğin yolu (ya da `-m <modül>`); betik dosyası çalıştırmayan bir yorumlayıcı (`-c`, `-e`, istem) `not_allowed` ile reddedilir. |
+| Windows | `.exe` dosyasının yolu. Yorumlayıcıyla çalışan betikler şimdilik reddedilir (`not_allowed`): onları `.exe` olarak paketleyin. |
+| Android | Paket adı ve imza sertifikası: sonradan başka bir uygulama aynı paket adını alırsa kullanıcının yanıtı unutulur ve Konrul yeniden sorar. |
 
-Kullanıcının yanıtı hatırlanır. Kullanıcı bir uygulamayı **Ayarlar → Diğer uygulamalar**'dan kaldırabilir; Konrul o zaman bir dahaki sefere yeniden sorar.
+Geçici bir klasörden ya da İndirilenler'den (ya da herkesin yazabildiği bir klasörden) çalışan bir uygulamaya soru bir uyarıyla sorulur.
+
+Kullanıcının yanıtı hatırlanır:
+- **Her zaman izin ver** kullanıcı değiştirene kadar geçerlidir. **30 gün izin ver** 30 gün sonra biter; uygulama yeniden ihtiyaç duyduğunda Konrul yeniden sorar.
+- **Reddet** bir daha sorulmaz.
+- 60 gün Konrul'u kullanmayan bir uygulamanın izinleri düşer; Konrul bir dahaki sefere yeniden sorar.
+- Kullanıcı **Ayarlar → Diğer uygulamalar**'da her uygulamanın kapsamlarını gerekçeleriyle ve en son ne zaman kullanıldıklarıyla, son etkinliğini görür ve her kapsamı ayrı ayrı kapatıp açabilir.
+- Kullanıcı orada bir uygulamayı bazı cihazlarla ve bazı klasörlerle (o cihazlardaki tam yollar) de sınırlayabilir. Bunların dışına çıkan istek `outside_limits` yanıtını alır; `devices` ve `devices` olayı yalnızca izin verilen cihazları listeler; `media.list` sayfaları yalnızca klasörlerin içindeki öğeleri içerir (`total` cihazın sayısı olarak kalır), `media.thumb` yalnızca listelenen öğeler için çalışır. Kapatılan kapsam `denied` yanıtını alır ve yeniden sorulmaz. Uygulamayı kaldırmak her şeyi unutturur; Konrul o zaman yeniden sorar.
+- Sonraki bir `hello` izin verilmiş bir kapsam için farklı bir gerekçe verirse uygulamanın izin verilmiş **tüm** kapsamları geri alınır ve yeni gerekçelerle yeniden sorulur (`hello` `asking` yanıtını verir). Reddedilirse kalıcı olarak geri alınır. Reddedilen kapsam reddedilmiş kalır.
 
 ### Kapsamlar
 
 | Kapsam | Yöntemler |
 |---|---|
 | `basic` | `devices`, `subscribe`, `send`, `transfers`, `cancel`, `received` |
-| `files` | `files.*`, `media.*`: başka bir cihazın dosyalarını gezmek, almak, değiştirmek ve silmek; fotoğraflar, videolar, müzik; akış |
+| `files` | Başka bir cihazın dosyalarına bakmak ve onları almak: `files.list`, `files.thumb`, `files.get`, `files.read`, `files.stream`, `media.*` |
+| `files.write` | Başka bir cihazın dosyalarını değiştirmek: `files.mkdir`, `files.rename`, `files.delete`, `files.copy`, `files.move`, `files.upload` |
 
 `hello`, `status`, `unsubscribe` ve `events` kapsam gerektirmez.
 
 ### hello
 
-İşe `hello` ile başlayın. Uygulamanızın adını Konrul'un sorusunda gösterir ve istediğiniz kapsamları bildirir; böylece kullanıcıya bir kez sorulur:
+İşe `hello` ile başlayın. Uygulamanızın adını Konrul'un sorusunda gösterir ve kullandığınız kapsamları, her birinin ne için olduğuyla birlikte kendi sözlerinizle (en çok 300 karakter) bildirir. Kullanıcı bu gerekçeleri okur:
 
 ```json
-{"id": 1, "method": "hello", "params": {"name": "Uygulamam", "scopes": ["basic", "files"]}}
+{"id": 1, "method": "hello", "params": {"name": "Uygulamam", "scopes": {
+  "basic": "Seçtiğiniz fotoğrafları bilgisayarınıza göndermek için",
+  "files": "Seçebilmeniz için telefonunuzdaki fotoğrafları göstermek için"}}}
 ```
 
 ```json
-{"id": 1, "result": {"api_version": 5, "app": "Uygulamam", "plyground": false, "state": "asking", "granted": []}}
+{"id": 1, "result": {"api_version": 6, "app": "Uygulamam", "plyground": false, "state": "asking", "granted": []}}
 ```
+
+`scopes` yoksa, bir listeyse ya da bir kapsamın gerekçesi yoksa `hello` `purpose_required`, var olmayan bir kapsam için `unknown_scope` yanıtını verir. plyGround'un uygulamaları yine düz bir liste (`["basic", "files"]`) verebilir ya da hiç vermeyebilir.
 
 `state` şunlardan biridir:
 
@@ -120,17 +166,23 @@ Kullanıcının yanıtı hatırlanır. Kullanıcı bir uygulamayı **Ayarlar →
 |---|---|
 | `granted` | İstenen her şeye izin var. |
 | `asking` | Kullanıcıya şu an soruluyor; yanıt verince bir `access` olayı gelir. |
-| `denied` | Kullanıcı reddetti. Kullanıcı uygulamayı Ayarlar'dan kaldırana kadar bir daha sorulmaz. |
+| `denied` | Kullanıcı istediğinizi reddetti (ya da kapattı). Uygulamayı Ayarlar'dan kaldırana kadar bir daha sorulmaz. `granted` yine kullanabileceklerinizi listeler. |
 | `disabled` | "Diğer uygulamalar Konrul'u kullanabilsin" kapalı. |
 
 `granted` şimdiye kadar izin verilen kapsamları listeler.
 
-`hello`'yu atlarsanız, kapsam gerektiren ilk istek o kapsamı sorar ve `asking` yanıtını alır.
+`hello` olmadan kapsam gerektiren her istek `undeclared` yanıtını alır. `hello`'nuzda bulunmayan bir kapsamı gerektiren istek de öyle: o kapsamla birlikte `hello`'yu yeniden gönderin.
 
 `access` olayı uygulamanızın her bağlantısına gönderilir:
 
 ```json
 {"event": "access", "granted": ["basic", "files"], "denied": false}
+```
+
+Kullanıcı Ayarlar'da bir kapsamı kapatıp açtığında ya da 30 gün dolduğunda da gelir (o zaman `granted` boştur; sonraki istek yeniden sorar):
+
+```json
+{"event": "access", "granted": ["basic"], "denied": true}
 ```
 
 Android'de bu olayı `events` ile okuyun.
@@ -161,13 +213,13 @@ Android'de bu olayı `events` ile okuyun.
 | `direction` | `outgoing` ya da `incoming`. |
 | `origin` | Bir uygulamanın başlattığı aktarımlar için `api`, diğerleri için `airlink`. |
 
-### Başka bir cihazın dosyaları (kapsam `files`)
+### Başka bir cihazın dosyaları (kapsamlar `files` ve `files.write`)
 
 Bunların hepsi `device` alır. Yollar, `files.list`'in verdiği gibi, o cihazın kendi mutlak yollarıdır.
 
 | Yöntem | Parametreler | Sonuç |
 |---|---|---|
-| `files.list` | `path` (kökü için `""`) | `{path, root, entries: [{name, dir, size, mtime}]}` |
+| `files.list` | `path` (kökü için `""`), `offset` (varsayılan 0), `limit` (varsayılan: hepsi; Android'de bir binder yanıtının sınırı yüzünden en çok 2000) | `{path, root, entries: [{name, dir, size, mtime}], offset, total}`: `total` klasördeki öğe sayısıdır; devamı için `offset + entries.length`'ten isteyin. |
 | `files.thumb` | `path` (bir resim) | `{path, image}`: küçük bir resim, base64. |
 | `files.mkdir` | `path` (üst klasör), `name` | `{changed}`: değişen klasör. |
 | `files.rename` | `path`, `name` | `{changed}` |
@@ -175,7 +227,7 @@ Bunların hepsi `device` alır. Yollar, `files.list`'in verdiği gibi, o cihazı
 | `files.copy` / `files.move` | `paths`, `dir` (ikisi de o cihazda) | `{changed}` |
 | `files.get` | `paths`, `dest` (bu cihazda mutlak bir klasör; yoksa oluşturulur) | Hemen `{transfer_id}`. Ardından `transfer` olayları, sonra son yollarla bir `files.got` olayı. |
 | `files.upload` | `paths` (bu cihazda), `dir` (o cihazda) | `{transfer_id}` |
-| `files.read` | `path`, `offset` (varsayılan 0), `length` (varsayılan ve en çok 524288) | `{path, offset, size, data}`. `data` base64'tür ve dosyanın sonunda daha kısa olur; `size` dosyanın tamamının boyutudur. |
+| `files.read` | `path`, `offset` (varsayılan 0), `length` (varsayılan ve en çok 524288; Android'de bir binder yanıtının sınırı yüzünden 262144) | `{path, offset, size, data}`. `data` base64'tür ve dosyanın sonunda daha kısa olur; `size` dosyanın tamamının boyutudur. |
 | `files.stream` | `path` | `{url, size}`: "İndirmeden çalmak" bölümüne bakın. |
 
 Nelere erişilebilir:
@@ -234,7 +286,9 @@ Nasıl çalışır:
 - Konrul dosyayı, oynatıcı istedikçe karşı cihazdan 512 KiB'lık parçalarla ve bir parça önden okur.
 
 Bilinmesi gerekenler:
-- Anahtar, adresin tek güvencesidir. Adresi paylaşmayın.
+- Anahtar, adresin güvencesidir. Adresi paylaşmayın.
+- Verildikten sonra 5 dakika kullanılmayan ya da son isteğinden 30 dakika sonra adres geçersiz olur: yeniden isteyin.
+- Linux ve Windows'ta adresi yalnızca sizin uygulamanız kullanabilir (Linux'ta uygulamanızın başlattığı programlar da, örneğin çalıştırdığınız bir oynatıcı). Konrul bağlantının sürecine bakar; başka bir program `403` alır. Android bunu öğrenemez: orada adresi gizliliği ve kısa ömrü korur.
 - Adres Konrul çalıştığı sürece geçerlidir. Konrul yeniden başlarsa yeniden isteyin.
 - Android'de uygulamanız 127.0.0.1'e düz HTTP'ye izin vermelidir. `res/xml/network_security_config.xml` içinde:
 
@@ -247,6 +301,28 @@ Bilinmesi gerekenler:
   ```
 
 - Karşı cihaz ilk parçayı veremezse yanıt `502` olur. Daha sonra verememesi yanıtı erken bitirir.
+
+### plyGround uygulamaları arasında mesajlar
+
+Bunları yalnızca plyGround'un kendi uygulamaları kullanabilir (ötekiler `not_allowed` alır). Bir uygulama eşleşmiş bir cihazdaki bir uygulamaya JSON bir gövde gönderir; Konrul onu taşır ve içine bakmaz. Uygulamalar kısa adlarıyla anılır: `tini`, `sergi`, `raf`.
+
+| Yöntem | Parametreler | Sonuç |
+|---|---|---|
+| `apps.send` | `device`, `app`, `body` (herhangi bir JSON, metin olarak en çok 64 KiB), `open` (varsayılan false) | Karşı cihazın Konrul'u teslim edince `{}`. |
+| `apps.has` | `device`, `app` | `{installed, running}` |
+
+Oradaki uygulama, açık her bağlantısında bir `apps.message` olayı alır (`subscribe` gerekmez):
+
+```json
+{"event": "apps.message", "device": "<gönderen cihazın kimliği>", "app": "tini", "body": {"tini": 1, "play": "…"}}
+```
+
+- Uygulama orada çalışmıyorsa `apps.send` `not_running` yanıtını verir; `open` true ise Konrul onu başlatır.
+  - Bilgisayarda Konrul programı en son bağlandığı yerden başlatır (yoksa `PATH`'teki `<app>` / `plyground-<app>`, ya da Flatpak'ı) ve mesajı onun için 15 saniye tutar. Uygulama ilk isteğini yapar yapmaz mesaj gelir.
+  - Android'de Konrul `com.plyg.<app>` paketine `com.plyg.airlink.action.APP_MESSAGE` adlı açık bir yayın gönderir; bu yayın uygulamanın sürecini başlatır. Yalnızca `com.plyg.permission.AIRLINK_API` iznine sahip olanlar gönderebilir. Manifest'te bunun için bir alıcı tanımlayın. Ekler: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (gönderen) ve `com.plyg.airlink.extra.BODY` (JSON metni olarak gövde).
+  - Android'de bir uygulama Konrul'u çağırmayı sürdürdükçe (45 saniye içinde) çalışıyor sayılır; örneğin `events`'te bekleyerek.
+- Hatalar: `not_paired`, `device_offline`, `app_missing` (orada yüklü değil), `not_running`, `too_big`, `timeout`.
+- Konrul bunlar için kullanıcıya bir şey sormaz. Bir cihazın mesajlarını kabul edip etmemeyi sormak alan uygulamanın işidir.
 
 ## Olaylar
 
@@ -267,8 +343,14 @@ Bilinmesi gerekenler:
 | `not_ready` | Konrul henüz açılıyor. |
 | `apps_disabled` | "Diğer uygulamalar Konrul'u kullanabilsin" kapalı. |
 | `asking` | Kullanıcıya şu an soruluyor. `access` olayını bekleyin. |
-| `denied` | Kullanıcı uygulamanızı reddetti. |
-| `not_allowed` | Konrul hangi uygulama olduğunuzu anlayamadı. |
+| `denied` | Kullanıcı uygulamanızı reddetti ya da bu kapsamı kapattı. |
+| `undeclared` | `hello`'nuz bu kapsamı bildirmedi (ya da `hello` yok). |
+| `purpose_required` | Her kapsam için gerekçe verilmeyen `hello`. |
+| `unknown_scope` | `hello` var olmayan bir kapsam bildirdi. |
+| `outside_limits` | Kullanıcının uygulamanız için koyduğu sınırların dışında bir cihaz ya da klasör. |
+| `not_allowed` | Konrul hangi uygulama olduğunuzu anlayamadı, ya da `apps.*` plyGround'un olmayan bir uygulamadan geldi. |
+| `app_missing`, `not_running` | `apps.send` / `apps.has`: o uygulama o cihazda yok, ya da çalışmıyor ve `open` istenmedi. |
+| `too_big` | 64 KiB'tan büyük bir `apps.send` gövdesi; Android'de bir binder çağrısının taşıyabileceğinden (yaklaşık 1 MB) büyük bir yanıt. |
 | `not_paired`, `device_offline`, `no_device` | O cihaz şu an kullanılamıyor. |
 | `read_failed` | Bu cihazdaki bir yol mutlak değil ya da yok. |
 | `write_failed` | `dest` oluşturulamıyor. |
@@ -290,7 +372,7 @@ pipe.Connect(2000);
 var reader = new StreamReader(pipe, Encoding.UTF8);
 var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
 
-writer.WriteLine("{\"id\":1,\"method\":\"hello\",\"params\":{\"name\":\"Uygulamam\",\"scopes\":[\"basic\"]}}");
+writer.WriteLine("{\"id\":1,\"method\":\"hello\",\"params\":{\"name\":\"Uygulamam\",\"scopes\":{\"basic\":\"Raporları telefonunuza göndermek için\"}}}");
 Console.WriteLine(reader.ReadLine());
 ```
 
@@ -323,10 +405,11 @@ player.play()
 
 ## Sürümler
 
-`status` ve `hello`, `api_version` döndürür. Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama çalışmaya devam eder.
+`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
 
 | Sürüm | Eklenenler |
 |---|---|
+| 6 | Diğer uygulamalar `hello`'da her kapsam için gerekçe vermek zorunda (`scopes` bir nesne) ve yalnızca onları kullanabilir; `files.write` kapsamı (dosya değiştirmek `files` içindeydi); 30 gün izin; Ayarlar'da kapsamları kapatmak; betiklerin yollarından, Android uygulamalarının imzalarından tanınması; 60 gün kullanılmayınca düşen izinler; sınırlar (`outside_limits`); isteyen uygulamaya özel, kısa ömürlü `files.stream` adresleri; `undeclared`, `purpose_required`, `unknown_scope`. plyGround'un uygulamaları etkilenmez. plyGround uygulamaları arasında mesajlar: `apps.send`, `apps.has`, `apps.message` olayı. |
 | 5 | `media.list`, `media.thumb`, `files.read`, `files.stream`, `received`; diğer uygulamalar (`hello`, kapsamlar, `access` olayı) |
 | 4 | Linux ve Windows'ta API; başka bir cihazın dosyaları (`files.*`); `devices`'ta telefonlar |
 | 3 | Yalnızca Android: plyGround'un uygulamaları için `send`, `transfers`, `cancel`, `devices` |
