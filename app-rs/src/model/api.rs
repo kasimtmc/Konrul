@@ -1041,7 +1041,7 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
                 ask("media.list", json!({ "kind": kind, "offset": offset }), kind.to_string(), m)
             } else {
                 let Some(item) = params["id"].as_i64() else { return error("bad_request") };
-                let size = params["size"].as_i64().unwrap_or(256).clamp(32, 1024);
+                let size = params["size"].as_i64().unwrap_or(256).clamp(32, 2048);
                 ask("media.thumb", json!({ "kind": kind, "id": item, "size": size }), String::new(), m)
             }
         }

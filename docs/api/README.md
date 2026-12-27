@@ -245,7 +245,7 @@ Each of these takes `device`. `kind` is `visual` (photos and videos; the default
 | Method | Params | Result |
 |---|---|---|
 | `media.list` | `kind`, `offset` (default 0) | `{offset, total, items}`, 120 items per page. `offset` 0 looks again; later pages page through that look. |
-| `media.thumb` | `kind`, `id`, `size` (32–1024, default 256) | `{id, image}`: base64 JPEG or PNG, about `size` pixels on its longer side. For `audio`, the album cover. |
+| `media.thumb` | `kind`, `id`, `size` (32–2048, default 256) | `{id, image}`: base64 JPEG or PNG, about `size` pixels on its longer side, at most ~230 KiB (a large one at a lower quality, or smaller). For `audio`, the album cover. |
 
 **A `visual` item:** `{id, name, path, album, size, date, video, width, height, duration}`
 

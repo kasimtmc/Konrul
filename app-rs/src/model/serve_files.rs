@@ -556,8 +556,7 @@ fn video_thumb(peer: String, mut key: Value, full: PathBuf, size: i32) {
             let image = kompoz::graphics::image::ImageBitmap::from_pixels(f.width, f.height, f.rgba)?;
             let scale = (size as f64 / w.max(h) as f64).min(1.0);
             let (nw, nh) = (((w as f64 * scale).round() as i32).max(1), ((h as f64 * scale).round() as i32).max(1));
-            let image = kompoz::graphics::image::resize_exact(&image, nw, nh);
-            kompoz::graphics::image::encode_jpeg(image.width(), image.height(), &image.pixels(), 85)
+            small_jpeg(kompoz::graphics::image::resize_exact(&image, nw, nh))
         });
         key["jpeg"] = jpeg.map(|j| base64_encode(&j)).unwrap_or_default().into();
         core_link::send_app_message(peer, "media.picture", key);
@@ -610,10 +609,31 @@ fn thumb(peer: String, kind: &'static str, mut key: Value, full: PathBuf, size: 
             let (nw, nh) = if w >= h { (size, (h * size / w).max(1)) } else { ((w * size / h).max(1), size) };
             image = kompoz::graphics::image::resize_exact(&image, nw, nh);
         }
-        let jpeg = kompoz::graphics::image::encode_jpeg(image.width(), image.height(), &image.pixels(), 85);
-        key["jpeg"] = jpeg.map(|j| base64_encode(&j)).unwrap_or_default().into();
+        key["jpeg"] = small_jpeg(image).map(|j| base64_encode(&j)).unwrap_or_default().into();
         core_link::send_app_message(peer, kind, key);
     }));
+}
+
+/// The most a picture's JPEG may be: base64 about 314,000 characters, which an Android app's binder answer still
+/// carries (one of ~350,000 didn't arrive).
+const MOST_JPEG: usize = 230 * 1024;
+
+/// A picture as JPEG under `MOST_JPEG`: quality 85, then lower down to 45, then three quarters its size and again.
+fn small_jpeg(mut image: kompoz::graphics::image::ImageBitmap) -> Option<Vec<u8>> {
+    use kompoz::graphics::image::{encode_jpeg, resize_exact};
+    loop {
+        for quality in [85, 75, 65, 55, 45] {
+            let jpeg = encode_jpeg(image.width(), image.height(), &image.pixels(), quality)?;
+            if jpeg.len() <= MOST_JPEG {
+                return Some(jpeg);
+            }
+        }
+        let (w, h) = (image.width() * 3 / 4, image.height() * 3 / 4);
+        if w < 32 || h < 32 {
+            return None;
+        }
+        image = resize_exact(&image, w, h);
+    }
 }
 
 /// A song without a cover of its own: its folder's picture (cover, folder, front or album, .jpg or .png, any case), as
@@ -716,7 +736,7 @@ fn media_api(peer: String, kind: &str, body: &Value, req: Option<Value>) {
     let audio = body["kind"].as_str() == Some("audio");
     if kind == "media.thumb" {
         let id = body["id"].as_i64().unwrap_or(-1);
-        let size = body["size"].as_i64().unwrap_or(256).clamp(32, 1024) as i32;
+        let size = body["size"].as_i64().unwrap_or(256).clamp(32, 2048) as i32;
         let path = if audio {
             SONGS.lock().unwrap().lists.get(&peer).and_then(|l| l.iter().find(|s| s.id == id).map(|s| s.path.clone()))
         } else {

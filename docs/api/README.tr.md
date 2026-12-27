@@ -246,7 +246,7 @@ Bunların hepsi `device` alır. `kind`, `visual` (fotoğraflar ve videolar; vars
 | Yöntem | Parametreler | Sonuç |
 |---|---|---|
 | `media.list` | `kind`, `offset` (varsayılan 0) | `{offset, total, items}`, sayfa başına 120 öğe. `offset` 0 listeyi yeniden tarar; sonraki sayfalar o taramanın devamıdır. |
-| `media.thumb` | `kind`, `id`, `size` (32–1024, varsayılan 256) | `{id, image}`: base64 JPEG ya da PNG, uzun kenarı yaklaşık `size` piksel. `audio` için albüm kapağı. |
+| `media.thumb` | `kind`, `id`, `size` (32–2048, varsayılan 256) | `{id, image}`: base64 JPEG ya da PNG, uzun kenarı yaklaşık `size` piksel, en çok ~230 KiB (büyükse daha düşük kalitede ya da daha küçük). `audio` için albüm kapağı. |
 
 **Bir `visual` öğesi:** `{id, name, path, album, size, date, video, width, height, duration}`
 
