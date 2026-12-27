@@ -91,10 +91,11 @@ object PhoneFiles {
                 }
                 when (kind) {
                     "files.thumb_request" -> {
+                        // A picture's, a video's frame or a song's cover; none: "no_thumb" (lasting, not asked again)
                         val path = request.getString("path")
                         val out = JSONObject().put("path", path)
-                        val jpeg = fileThumb(File(path))
-                        if (jpeg != null) out.put("jpeg", jpeg) else out.put("error", "none")
+                        val jpeg = fileThumb(File(path), request.optInt("size", THUMB).coerceIn(32, 1024))
+                        if (jpeg != null) out.put("jpeg", jpeg) else out.put("error", "no_thumb")
                         reply(peerId, "files.thumb", out)
                     }
                     "gallery.list" -> reply(peerId, "gallery.page", gallery(context, request.optInt("offset").coerceAtLeast(0)))
@@ -122,24 +123,44 @@ object PhoneFiles {
         SmsBridge.send(peerId, answer, body)
     }
 
-    private val videoExtensions = setOf("mp4", "m4v", "mov", "mkv", "webm", "3gp", "avi")
+    private val videoExtensions = setOf("mp4", "m4v", "mov", "mkv", "webm", "3gp", "avi", "wmv", "flv", "ts", "mts", "m2ts", "mpg", "mpeg")
+    private val audioExtensions = setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "wma", "alac", "aiff", "aif", "ape", "wv")
     private val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif")
 
-    private fun fileThumb(file: File): String? {
+    private fun fileThumb(file: File, size: Int = THUMB): String? {
         val ext = file.extension.lowercase()
         val bitmap: Bitmap? = try {
             when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ext in videoExtensions ->
-                    ThumbnailUtils.createVideoThumbnail(file, Size(THUMB, THUMB), null)
+                    ThumbnailUtils.createVideoThumbnail(file, Size(size, size), null)
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ext in imageExtensions ->
-                    ThumbnailUtils.createImageThumbnail(file, Size(THUMB, THUMB), null)
+                    ThumbnailUtils.createImageThumbnail(file, Size(size, size), null)
                 ext in imageExtensions -> sampled(file)
+                ext in audioExtensions -> embeddedCover(file, size)
                 else -> null
             }
         } catch (_: Exception) {
             null
         }
-        return bitmap?.let(::jpeg)
+        return bitmap?.let { jpeg(it, size) }
+    }
+
+    /** A song's embedded picture, decoded small; null without one. */
+    private fun embeddedCover(file: File, size: Int): Bitmap? {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.path)
+            val bytes = retriever.embeddedPicture ?: return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= size && bounds.outHeight / (sample * 2) >= size) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (_: Exception) {
+            null
+        } finally {
+            retriever.release()
+        }
     }
 
     private fun sampled(file: File): Bitmap? {

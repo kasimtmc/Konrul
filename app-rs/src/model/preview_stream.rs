@@ -16,8 +16,9 @@ const PIECE: usize = 512 * 1024;
 const BUFFER_MOST: usize = 16 * 1024 * 1024;
 /// A pull waits this long for the export's next bytes before it says so ("preview_stalled").
 const PULL_WAIT_MS: u64 = 15_000;
-/// A preview nobody pulled this long is stopped.
-const IDLE_MS: i64 = 60_000;
+/// A preview nobody pulled this long is stopped (by its own export, which looks while it writes or waits): a player
+/// paused this long opens it again.
+const IDLE_MS: i64 = 120_000;
 /// A device's previews at once (a seek starts another; the oldest goes past this).
 const MOST_PER_DEVICE: usize = 3;
 /// The preview's shorter side.
@@ -51,8 +52,15 @@ struct Writer(Arc<Preview>);
 impl std::io::Write for Writer {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let mut out = self.0.out.lock().unwrap_or_else(|e| e.into_inner());
-        while !out.stopped && out.bytes.len() >= BUFFER_MOST {
-            out = self.0.ready.wait(out).unwrap_or_else(|e| e.into_inner());
+        loop {
+            // (nobody pulling: the device or its player is gone, and its stop may never come)
+            if now() - self.0.pulled_at.load(std::sync::atomic::Ordering::Relaxed) > IDLE_MS {
+                out.stopped = true;
+            }
+            if out.stopped || out.bytes.len() < BUFFER_MOST {
+                break;
+            }
+            out = self.0.ready.wait_timeout(out, std::time::Duration::from_secs(2)).unwrap_or_else(|e| e.into_inner()).0;
         }
         if out.stopped {
             return Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "the preview was stopped"));
@@ -113,6 +121,7 @@ pub(super) fn pull(peer: &str, body: &Value, full: PathBuf, answer: impl Fn(&'st
                     started_at: t,
                 });
                 all.insert(key, p.clone());
+                eprintln!("konrul: preview {sid} for {peer}: {} from {start_ms} ms", full.display());
                 start(p.clone(), full, start_ms);
                 Some(p)
             }
@@ -173,7 +182,8 @@ fn forget(peer: &str, sid: &str, p: &Arc<Preview>) {
 /// A device's files.preview_stop: its preview `sid` ends (the export with it).
 pub(super) fn stop(peer: &str, body: &Value) {
     let sid = body["sid"].as_str().unwrap_or_default().to_string();
-    let p = PREVIEWS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|all| all.remove(&(peer.to_string(), sid)));
+    let p = PREVIEWS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|all| all.remove(&(peer.to_string(), sid.clone())));
+    eprintln!("konrul: preview {sid} for {peer}: stop asked ({})", if p.is_some() { "running" } else { "not running" });
     if let Some(p) = p {
         p.stop();
     }
@@ -205,6 +215,7 @@ fn start(p: Arc<Preview>, full: PathBuf, start_ms: i64) {
             return;
         }
         let uri = full.display().to_string();
+        let uri_shown = uri.clone();
         // (its size as shown: made smaller only where its shorter side is longer than SHORT_SIDE)
         let shown = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -241,6 +252,7 @@ fn start(p: Arc<Preview>, full: PathBuf, start_ms: i64) {
         transformer.wait_for_completion();
         let error = ended.borrow().clone().filter(|e| !e.is_empty());
         let stopped = p.out.lock().unwrap_or_else(|e| e.into_inner()).stopped;
+        eprintln!("konrul: preview of {uri_shown}: {}", if stopped { "stopped".to_string() } else { error.clone().unwrap_or_else(|| "made".into()) });
         match error {
             Some(e) if !stopped => fail(&p, e),
             _ => {

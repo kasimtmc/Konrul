@@ -499,6 +499,19 @@ fn read_mp4(f: &mut File, file_size: i64, out: &mut AudioTags, mut cover: Option
     false
 }
 
+/// An MP4 or QuickTime video's length in milliseconds (its moov's mvhd), 0 when it can't be told (another
+/// container, or a moov past 64 MiB).
+pub fn video_duration_ms(path: &Path) -> i64 {
+    let Ok(mut f) = File::open(path) else { return 0 };
+    let size = f.metadata().map(|m| m.len() as i64).unwrap_or(0);
+    let head = read_at(&mut f, 0, 12);
+    if head.len() < 12 || &head[4..8] != b"ftyp" {
+        return 0;
+    }
+    let mut out = AudioTags::default();
+    if read_mp4(&mut f, size, &mut out, None) { out.duration_ms.max(0) } else { 0 }
+}
+
 /// By its name's extension: mp3, flac, ogg, opus, m4a, aac, wav, wma, …
 pub fn is_audio(name: &str) -> bool {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();

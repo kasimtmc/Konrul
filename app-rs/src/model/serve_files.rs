@@ -147,6 +147,12 @@ fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Whether a file is a video by its name (files.thumb's frames: a few more than media_kind's).
+pub(super) fn is_video_name(name: &str) -> bool {
+    media_kind(name) == 2
+        || name.rsplit_once('.').is_some_and(|(_, e)| matches!(e.to_ascii_lowercase().as_str(), "wmv" | "flv" | "ts" | "mts" | "m2ts" | "mpg" | "mpeg"))
+}
+
 /// 1: a picture, 2: a video (by its name's extension), 0: neither.
 fn media_kind(name: &str) -> u8 {
     let Some((_, ext)) = name.rsplit_once('.') else { return 0 };
@@ -608,9 +614,19 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
             }
         }
         "files.thumb_request" => {
+            // A small picture of a picture, a video's frame (a second in), or a song's cover; "" when there is none.
             let path = str_of(&body["path"]);
-            if let Some(full) = in_storage(&path).filter(|f| is_picture(&f.file_name().unwrap_or_default().to_string_lossy())) {
-                thumb(peer.clone(), "files.thumb", json!({ "path": path }), full, 256, false);
+            let size = body["size"].as_i64().unwrap_or(256).clamp(32, 1024) as i32;
+            let key = json!({ "path": path });
+            if let Some(full) = in_storage(&path).filter(|f| f.is_file()) {
+                let name = full.file_name().unwrap_or_default().to_string_lossy().to_string();
+                if is_picture(&name) {
+                    thumb(peer.clone(), "files.thumb", key, full, size, false);
+                } else if is_video_name(&name) {
+                    video_thumb(peer.clone(), "files.thumb", key, full, size);
+                } else if super::media_info::is_audio(&name) {
+                    thumb(peer.clone(), "files.thumb", key, full, size, true);
+                }
             }
         }
         _ => {}
@@ -670,7 +686,7 @@ fn queue_work(job: Job) {
 /// side, decoded by the media engine a player here would use; "" when there is none. The platform's engine is made
 /// on the UI thread (its maker is the UI thread's), its frame decoder run on the worker.
 #[cfg(not(target_os = "android"))]
-fn video_thumb(peer: String, mut key: Value, full: PathBuf, size: i32) {
+fn video_thumb(peer: String, kind: &'static str, mut key: Value, full: PathBuf, size: i32) {
     use kompoz::media_engine::engine::{make_playback_engine, EngineConfig};
     use kompoz::media_engine::SeekMode;
     let decoder = make_playback_engine(&EngineConfig::default()).frame_decoder();
@@ -690,14 +706,14 @@ fn video_thumb(peer: String, mut key: Value, full: PathBuf, size: i32) {
             small_jpeg(kompoz::graphics::image::resize_exact(&image, nw, nh))
         });
         key["jpeg"] = jpeg.map(|j| base64_encode(&j)).unwrap_or_default().into();
-        core_link::send_app_message(peer, "media.picture", key);
+        core_link::send_app_message(peer, kind, key);
     }));
 }
 
 #[cfg(target_os = "android")]
-fn video_thumb(peer: String, mut key: Value, _full: PathBuf, _size: i32) {
+fn video_thumb(peer: String, kind: &'static str, mut key: Value, _full: PathBuf, _size: i32) {
     key["jpeg"] = "".into();
-    core_link::send_app_message(peer, "media.picture", key);
+    core_link::send_app_message(peer, kind, key);
 }
 
 fn thumb(peer: String, kind: &'static str, mut key: Value, full: PathBuf, size: i32, cover: bool) {
@@ -1016,7 +1032,7 @@ fn media_api(peer: String, kind: &str, body: &Value, req: Option<Value>) {
         } else {
             let item = GALLERY.with(|g| g.borrow().get(&peer).and_then(|l| l.iter().find(|i| i.id == id).map(|i| (i.path.clone(), i.video))));
             if let Some((path, true)) = item {
-                video_thumb(peer, with_req(json!({ "id": id })), path, size);
+                video_thumb(peer, "media.picture", with_req(json!({ "id": id })), path, size);
                 return;
             }
             item.map(|(path, _)| path)
@@ -1063,8 +1079,10 @@ fn media_api(peer: String, kind: &str, body: &Value, req: Option<Value>) {
             .take(120)
             .map(|i| {
                 let (w, h) = if i.video { None } else { super::media_info::image_size(&i.path) }.unwrap_or((0, 0));
+                // (a video's length: an MP4's or MOV's own, else 0)
+                let duration = if i.video { super::media_info::video_duration_ms(&i.path) } else { 0 };
                 json!({ "id": i.id, "name": i.name, "path": i.path.display().to_string(), "album": i.album, "size": i.size,
-                        "date": i.date, "video": i.video, "width": w, "height": h, "duration": 0 })
+                        "date": i.date, "video": i.video, "width": w, "height": h, "duration": duration })
             })
             .collect();
         json!({ "offset": offset, "total": list.len(), "items": items })

@@ -386,6 +386,8 @@ async fn serve_preview(mut client: TcpStream, stream: Stream, key: &str, target:
             return;
         }
     };
+    let mut sent_bytes = piece.len();
+    let mut why = "the player closed";
     if client.write_all(HEADERS).await.is_ok() {
         while !piece.is_empty() {
             // (the next piece asked while this one goes)
@@ -394,14 +396,29 @@ async fn serve_preview(mut client: TcpStream, stream: Stream, key: &str, target:
             let sent = client.write_all(&piece).await.is_ok();
             let next = ahead.await.ok().flatten();
             match (sent, next) {
-                (true, Some(p)) => piece = p,
+                (true, Some(p)) => {
+                    sent_bytes += p.len();
+                    piece = p
+                }
+                (true, None) => {
+                    why = "the device failed";
+                    break;
+                }
                 _ => break,
+            }
+            if piece.is_empty() {
+                why = "it ended";
             }
             if let Some(st) = STREAMS.lock().unwrap().as_mut().and_then(|g| g.by_token.get_mut(key)) {
                 st.used_at = now();
             }
         }
     }
+    let line = format!("konrul: preview {sid} from {start_ms} ms: {sent_bytes} bytes sent, {why}; stop sent");
+    #[cfg(target_os = "android")]
+    crate::android::bridge::log(&line);
+    #[cfg(not(target_os = "android"))]
+    eprintln!("{line}");
     core_link::send_app_message(stream.device.clone(), "files.preview_stop", serde_json::json!({ "sid": sid }));
 }
 

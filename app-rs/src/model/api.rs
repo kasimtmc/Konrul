@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 pub const API_VERSION: i64 = 6;
 /// What this Konrul's API can do beyond its version (hello's and status's "features").
-const FEATURES: [&str; 4] = ["apps.relay", "files.search", "files.stream.preview", "files.relay"];
+const FEATURES: [&str; 5] = ["apps.relay", "files.search", "files.stream.preview", "files.relay", "files.thumb.media"];
 /// An app's question among the prompts (its request id has this bit).
 pub const APP_PROMPT_BIT: u64 = 1 << 62;
 
@@ -1099,10 +1099,13 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
             if path.is_empty() {
                 return error("bad_request");
             }
-            if !super::serve_files::is_picture(Path::new(&path).file_name().unwrap_or_default().to_string_lossy().as_ref()) {
-                return error("not_a_picture"); // (never answered)
+            // (a picture, a video's frame or a song's cover; another file is never answered)
+            let name = Path::new(&path).file_name().unwrap_or_default().to_string_lossy().to_string();
+            if !(super::serve_files::is_picture(&name) || super::serve_files::is_video_name(&name) || super::media_info::is_audio(&name)) {
+                return error("not_a_picture");
             }
-            ask("files.thumb_request", json!({ "path": path }), path, m)
+            let size = params["size"].as_i64().unwrap_or(256).clamp(32, 1024);
+            ask("files.thumb_request", json!({ "path": path, "size": size }), path, m)
         }
         "files.delete" => ask("files.delete", json!({ "paths": strings(&params["paths"]) }), String::new(), m),
         "files.rename" => ask("files.rename", json!({ "path": str_of(&params["path"]), "name": str_of(&params["name"]) }), String::new(), m),
@@ -1286,6 +1289,8 @@ pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
         return true;
     }
     if !error.is_empty() {
+        // (a phone's Konrul before 0.6.0 says "none" for a file with no small picture)
+        let error = if q.method == "files.thumb" && error == "none" { "no_thumb" } else { error };
         reply(json!({ "id": q.id, "error": { "code": error } }));
         return true;
     }
