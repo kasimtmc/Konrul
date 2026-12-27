@@ -1,5 +1,5 @@
-# Release builds: Linux (tar.gz, .deb, AppImage, Flatpak), Windows (installer, portable zip) and
-# Android (APK). A version tag (v0.2.0, matching VERSION) makes a draft pre-release with them; the
+# Release builds of KompozR's Konrul (app-rs; KompozR comes through Cargo, at the tag app-rs/Cargo.toml
+# names): Linux (tar.gz, .deb, AppImage, Flatpak), Windows (installer, portable zip) and Android (APK). A version tag (v0.2.0, matching VERSION) makes a draft pre-release with them; the
 # release is published by hand. Run it from the Actions tab to only build the files.
 #
 # Android signing secrets (without them the APK is unsigned): ANDROID_KEYSTORE_BASE64 (the .jks,
@@ -34,15 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { path: Konrul }
-      - id: kompoz
-        run: echo "ref=$(cat Konrul/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
-        with: { repository: kasimtmc/kompoz, ref: '${{ steps.kompoz.outputs.ref }}', path: kompoz }
       - uses: dtolnay/rust-toolchain@stable
       - name: Packages
         run: Konrul/scripts/release/linux-deps.sh
-      - name: Kompoz's dependencies
-        run: kompoz/scripts/fetch-deps.sh
       - name: Build
         run: Konrul/scripts/release/build-linux.sh
       - name: Package
@@ -88,24 +82,18 @@ jobs:
         with: { name: flatpak, path: '*.flatpak', retention-days: 7 }
 
   windows:
-    # Ubuntu's MinGW is GCC 13, which Kompoz doesn't build with: Arch's is current.
+    # Cross-compiled with MinGW-w64 (Rust's x86_64-pc-windows-gnu): Arch's is current.
     runs-on: ubuntu-24.04
     container: archlinux:latest
     steps:
       - name: Packages
-        run: pacman -Syu --noconfirm --needed git mingw-w64-gcc cmake ninja python rustup curl patch base-devel
+        run: pacman -Syu --noconfirm --needed git mingw-w64-gcc rustup base-devel
       - uses: actions/checkout@v7
         with: { path: Konrul }
-      - id: kompoz
-        run: echo "ref=$(cat Konrul/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
-        with: { repository: kasimtmc/kompoz, ref: '${{ steps.kompoz.outputs.ref }}', path: kompoz }
       - name: Rust
         run: |
           rustup default stable
           rustup target add x86_64-pc-windows-gnu
-      - name: Kompoz's dependencies
-        run: kompoz/scripts/fetch-deps.sh
       - name: Build
         run: Konrul/scripts/release/build-windows.sh
       - uses: actions/upload-artifact@v7
@@ -157,6 +145,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis
+      # (the zip's work: app-rs/package)
+      - uses: dtolnay/rust-toolchain@stable
       - uses: actions/download-artifact@v8
         with: { name: windows-build, path: dist }
       # (none without the signing secrets)
@@ -178,22 +168,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { path: Konrul }
-      - id: kompoz
-        run: echo "ref=$(cat Konrul/KOMPOZ_REF)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
-        with: { repository: kasimtmc/kompoz, ref: '${{ steps.kompoz.outputs.ref }}', path: kompoz }
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '21' }
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: aarch64-linux-android }
-      - name: NDK, CMake and cargo-ndk
+      # (the Rust library, libkonrul.so, is built by cargo-ndk from the Gradle build: app-rs/android/app/build.gradle.kts)
+      - name: NDK and cargo-ndk
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "cmake;4.1.2" "platforms;android-36"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "platforms;android-36"
           cargo install cargo-ndk --locked
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
-      - name: Kompoz's dependencies
-        run: kompoz/scripts/fetch-deps.sh
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -205,7 +189,7 @@ jobs:
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the APK is unsigned"
           fi
       - name: Build
-        working-directory: Konrul/app/android
+        working-directory: Konrul/app-rs/android
         env:
           AIRLINK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           AIRLINK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Konrul's sparse package: package identity for the install folder (an external location), so
      Windows 11's new right-click menu shows konrul_shell.dll's "Konrul ile gönder" and
-     "Konrul'dan yapıştır". konrul.exe registers it (as it registers the classic menu); the app itself still runs
+     "Konrul'dan yapıştır", and Konrul in Windows' share sheet. konrul.exe registers it (as it registers the classic menu); the app itself still runs
      unpackaged. (Its identity, ids and publisher keep AirLink's name: the certificate's.) Name differs from appx/'s full package (call audio), which may be registered too. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -31,6 +31,16 @@
         Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
         BackgroundColor="transparent"/>
       <Extensions>
+        <!-- Windows' share sheet: Konrul among the apps to share files to; konrul.exe takes them as a send's
+             (windows_shell::shared_files). -->
+        <uap:Extension Category="windows.shareTarget">
+          <uap:ShareTarget Description="Konrul ile gönder">
+            <uap:SupportedFileTypes>
+              <uap:SupportsAnyFileType/>
+            </uap:SupportedFileTypes>
+            <uap:DataFormat>StorageItems</uap:DataFormat>
+          </uap:ShareTarget>
+        </uap:Extension>
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">

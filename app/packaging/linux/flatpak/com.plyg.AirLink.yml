@@ -51,7 +51,7 @@ modules:
     buildsystem: simple
     build-commands:
       - mkdir -p /app/lib/konrul /app/bin
-      - cp -r konrul fonts licenses LICENSE /app/lib/konrul/
+      - cp -r konrul licenses LICENSE /app/lib/konrul/
       - ln -s /app/lib/konrul/konrul /app/bin/konrul
       - install -Dm644 packaging/airlink.svg /app/share/icons/hicolor/scalable/apps/com.plyg.AirLink.svg
       - install -Dm644 com.plyg.AirLink.desktop /app/share/applications/com.plyg.AirLink.desktop

@@ -134,12 +134,14 @@ Section "Konrul"
   Rename "$INSTDIR\konrul_shell.dll" "$INSTDIR\konrul_shell.old"
   Delete /REBOOTOK "$INSTDIR\konrul_shell.old"
   File "${SOURCE}\konrul_shell.dll"
-  File "${SOURCE}\libEGL.dll"
-  File "${SOURCE}\libGLESv2.dll"
   File "${SOURCE}\LICENSE.txt"
   File "${SOURCE}\diagnose.cmd"
-  SetOutPath "$INSTDIR\fonts"
-  File /r "${SOURCE}\fonts\*"
+  ; The C++ Konrul's (0.5.6 and before) ANGLE and fonts: KompozR's needs neither (Direct3D 11, else WARP, and its
+  ; fonts inside konrul.exe).
+  Delete "$INSTDIR\libEGL.dll"
+  Delete "$INSTDIR\libGLESv2.dll"
+  RMDir /r "$INSTDIR\fonts"
+  RMDir /r "$INSTDIR\licenses"
   SetOutPath "$INSTDIR\licenses"
   File /r "${SOURCE}\licenses\*"
   ; Windows 11's new right-click menu: the sparse package konrul.exe registers.

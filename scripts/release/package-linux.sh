@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Packages a Linux release build as a tar.gz, a .deb, an AppImage (with its .zsync file, for
 # updates) and the KDE panel widget (.plasmoid), in dist/:
-#   package-linux.sh [build dir]   (default app/build-release; build-linux.sh makes it)
-# The AppImage needs linuxdeploy (downloaded to dist/.tools when missing).
+#   package-linux.sh [--no-appimage] [build dir]   (default target/linux-dist; build-linux.sh makes it)
+# The AppImage needs linuxdeploy (downloaded to dist/.tools when missing; --no-appimage leaves the AppImage out).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-build="${1:-$root/app/build-release}"
+appimage=1
+[[ "${1:-}" != --no-appimage ]] || { appimage=""; shift; }
+build="${1:-$root/target/linux-dist}"
 version="$(cat "$root/VERSION")"
 dist="$root/dist"
 tools="$dist/.tools"
@@ -16,11 +18,10 @@ mkdir -p "$dist" "$tools"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
-# The program and what sits next to it (Kompoz finds fonts/ beside the binary).
+# The program and what sits next to it: its notices (KompozR's Konrul has its fonts inside).
 put_program() {  # dir
     install -Dm755 "$build/konrul" "$1/konrul"
-    cp -r "$build/fonts" "$build/licenses" "$1/"
-    install -Dm644 "$root/app/packaging/licenses/OpenH264.txt" "$1/licenses/OpenH264.txt"
+    cp -r "$build/licenses" "$1/"
     install -Dm644 "$root/LICENSE" "$1/LICENSE"
 }
 
@@ -53,7 +54,7 @@ put_plasmoid() {  # dir [bin]
 # ---- .plasmoid: the panel widget on its own, for any of the packages below ----------------
 put_plasmoid "$stage/plasmoid"
 rm -f "$dist/Konrul-$version.plasmoid"
-(cd "$stage/plasmoid" && python3 -m zipfile -c "$dist/Konrul-$version.plasmoid" metadata.json contents)
+(cd "$root" && cargo run -q --release --locked -p konrul-package -- zip "$dist/Konrul-$version.plasmoid" "$stage/plasmoid" metadata.json contents)
 echo "$dist/Konrul-$version.plasmoid"
 
 # ---- tar.gz: the binary, its files and install.sh (menus, file-manager entries, plasmoid) ----
@@ -133,6 +134,7 @@ fakeroot dpkg-deb --build -Zxz "$deb" "$dist/konrul_${version}_amd64.deb" >/dev/
 echo "$dist/konrul_${version}_amd64.deb"
 
 # ---- AppImage: linuxdeploy bundles the libraries a distro may not have --------------------
+[[ -n "$appimage" ]] || exit 0
 linuxdeploy="$tools/linuxdeploy-x86_64.AppImage"
 if [[ ! -x "$linuxdeploy" ]]; then
     curl -fL --retry 3 -o "$linuxdeploy" \

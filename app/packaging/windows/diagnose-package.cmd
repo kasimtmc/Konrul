@@ -1,12 +1,13 @@
 @echo off
-rem Starts the packaged Konrul (package identity) with a log, for call and player audio tests.
+rem Starts the packaged Konrul (package identity) with KompozR's diagnostics in a log, for call and player audio tests.
 cd /d "%~dp0"
-set "AIRLINK_DIAG_LOG=%~dp0Konrul-package.log"
-set "KOMPOZ_GPU=gles"
-echo Log: "%AIRLINK_DIAG_LOG%"
+set "LOG=%~dp0Konrul-package.log"
+set "KOMPOZ_INFO=1"
+set "RUST_BACKTRACE=1"
+echo Log: "%LOG%"
 taskkill /IM konrul.exe /F >nul 2>&1
-konrul-pkg.exe
+konrul-pkg.exe > "%LOG%" 2>&1
 echo Konrul acildi. Testten sonra bu pencereye donun.
 pause
-type "%AIRLINK_DIAG_LOG%"
+type "%LOG%"
 pause

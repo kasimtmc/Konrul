@@ -10,24 +10,16 @@ out="$(dirname "$zip")/Konrul-$version-windows-x64-setup.exe"
 # Windows 11's new menu signed (the release workflow's windows-shell job puts konrul-shell.msix
 # beside the zip): into the zip, so the portable one has it too.
 msix="$(dirname "$zip")/konrul-shell.msix"
+# (app-rs/package's zips, for this machine)
+package() { (cd "$root" && cargo run -q --release --locked -p konrul-package -- "$@"); }
 if [ -f "$msix" ]; then
-    python3 - "$zip" "$msix" <<'EOF'
-import sys
-from zipfile import ZIP_DEFLATED, ZipFile
-name = "Konrul/shell/konrul-shell.msix"
-with ZipFile(sys.argv[1]) as bundle:
-    present = name in bundle.namelist()
-if not present:
-    with ZipFile(sys.argv[1], "a", ZIP_DEFLATED) as bundle:
-        bundle.write(sys.argv[2], name)
-EOF
+    package zip-add "$zip" Konrul/shell/konrul-shell.msix "$msix"
 fi
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-python3 -m zipfile -e "$zip" "$stage"
+package unzip "$zip" "$stage"
 # The certificate's thumbprint (SHA-1 of its DER): the installer looks for it among the trusted ones.
-thumb="$(python3 -c 'import hashlib, sys; print(hashlib.sha1(open(sys.argv[1], "rb").read()).hexdigest().upper())' \
-         "$stage/Konrul/shell/konrul-sign.cer")"
+thumb="$(package sha1 "$stage/Konrul/shell/konrul-sign.cer")"
 # (C locale: under a Turkish one makensis lowercases "/IfNDef" with a dotless ı and rejects its own headers)
 LC_ALL=C makensis -V2 -DVERSION="$version" -DSOURCE="$stage/Konrul" -DOUTFILE="$out" -DCERT_THUMB="$thumb" \
     "$root/app/packaging/windows/installer.nsi"
