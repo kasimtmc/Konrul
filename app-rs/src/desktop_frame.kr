@@ -1,0 +1,100 @@
+// A computer's window in plyGround's desktop design (/mnt/Data/Projects/plyground-design/masaustu-pencere.md): the
+// system's title bar (Windows', KDE's, GNOME's: a window drawn whole, title bar too, waits for plyGround's own desktop,
+// Yurt), a see-through glass window under it; the side bar of grouped destinations down the left, its selected one on
+// a peach ground.
+
+package com.plyg.konrul
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+/** The glass's tones, light and dark: translucent over the desktop behind the window (the window's ground a stronger
+ *  tint where the system doesn't blur behind it: GNOME, Windows 10). */
+object Glass {
+    // (Yurt's line: the blurred desktop with a little white mixed in on a light theme, a little black on a dark one, or
+    // the wallpaper's own colour where the theme takes the wallpaper's colours)
+    fun window(dark: Boolean, blurred: Boolean, fromWallpaper: Boolean, wallpaper: Color): Color {
+        val base = if (fromWallpaper) wallpaper else if (dark) Color.Black else Color.White
+        return base.copy(alpha = if (!blurred) 0.92f else if (dark) 0.65f else 0.75f)
+    }
+    fun sideBar(dark: Boolean) = if (dark) Color(0x33101215) else Color(0x33DCE2EC)
+    fun content(dark: Boolean) = if (dark) Color(0x1A2A2D34) else Color(0x40FFFFFF)
+    fun selected(dark: Boolean) = if (dark) Color(0x8C6B4532) else Color(0xFFFFE1CF)
+    fun onSelected(dark: Boolean) = if (dark) Color(0xFFFFDCC8) else Color(0xFF3B2416)
+}
+
+const val SIDE_BAR_WIDTH = 232
+
+fun tabIcon(tab: Int): ImageVector = when (tab) {
+    TAB_DEVICES -> CoolIcons.Devices
+    TAB_TRANSFERS -> CoolIcons.SwapVert
+    TAB_CLIPBOARD -> CoolIcons.ContentPaste
+    TAB_MESSAGES -> CoolIcons.Sms
+    TAB_PHONE -> CoolIcons.Phone
+    TAB_APPS -> CoolIcons.Apps
+    TAB_PHONE_FILES -> CoolIcons.Folder
+    TAB_GALLERY -> CoolIcons.PhotoLibrary
+    TAB_SETTINGS -> CoolIcons.Settings
+    else -> CoolIcons.Cloud
+}
+
+// The window's glass: its translucent ground over the desktop the system blurs behind it (app.kr's backdrop).
+@Kompozable
+fun GlassWindow(fromWallpaper: Boolean, wallpaper: Color, content: @Kompozable () -> Unit) {
+    val blurred = LocalWindowBackdrop.current.isBlurred
+    Box(modifier = Modifier.fillMaxSize().background(Glass.window(isSystemInDarkTheme(), blurred, fromWallpaper, wallpaper))) { content() }
+}
+
+// The side bar: the destinations in groups, Settings at the bottom.
+@Kompozable
+fun DesktopSideBar(tab: Int, cloudAccounts: List<CloudAccount>, onSelect: (Int) -> Unit) {
+    val dark = isSystemInDarkTheme()
+    Column(modifier = Modifier.fillMaxHeight().width(SIDE_BAR_WIDTH.dp).background(Glass.sideBar(dark))) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
+               verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (item in listOf(TAB_DEVICES, TAB_TRANSFERS, TAB_CLIPBOARD)) SideBarItem(tab == item, tabIcon(item), tabTitle(item)) { onSelect(item) }
+            SideBarGroup(tr("Telefon"))
+            for (item in listOf(TAB_MESSAGES, TAB_PHONE, TAB_APPS, TAB_PHONE_FILES, TAB_GALLERY)) {
+                SideBarItem(tab == item, tabIcon(item), tabTitle(item)) { onSelect(item) }
+            }
+            if (cloudAccounts.isNotEmpty()) {
+                SideBarGroup(tr("Bulut depoları"))
+                cloudAccounts.forEachIndexed { i, a ->
+                    SideBarItem(tab == TAB_CLOUD + i, null, cloudTabLabel(cloudAccounts, a), logo = a.provider) { onSelect(TAB_CLOUD + i) }
+                }
+            }
+        }
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        Column(modifier = Modifier.padding(12.dp)) {
+            SideBarItem(tab == TAB_SETTINGS, tabIcon(TAB_SETTINGS), tabTitle(TAB_SETTINGS)) { onSelect(TAB_SETTINGS) }
+        }
+    }
+}
+
+@Kompozable
+fun SideBarGroup(title: String) {
+    HorizontalDivider(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
+                      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 4.dp))
+}
+
+// One destination: its outlined icon (or a cloud's logo) and its name; the selected one on the peach ground.
+@Kompozable
+fun SideBarItem(selected: Boolean, icon: ImageVector?, label: String, logo: String = "", onClick: () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val shape = RoundedCornerShape(10.dp)
+    val color = if (selected) Glass.onSelected(dark) else MaterialTheme.colorScheme.onSurface
+    Row(modifier = Modifier.fillMaxWidth().clip(shape).background(if (selected) Glass.selected(dark) else Color.Transparent, shape)
+                           .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        else ProviderLogo(logo, 20)
+        Spacer(Modifier.width(14.dp))
+        Text(label, color = color, style = MaterialTheme.typography.bodyMedium,
+             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

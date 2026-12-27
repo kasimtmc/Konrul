@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["core/airlink-core", "core/airlink-cli", "core/airlink-capi", "core/airlink-adb", "core/airlink-desktop", "core/airlink-cloud", "core/airlink-mount", "core/airlink-vinput"]
+members = ["app-rs", "core/airlink-core", "core/airlink-cli", "core/airlink-capi", "core/airlink-adb", "core/airlink-desktop", "core/airlink-cloud", "core/airlink-mount", "core/airlink-vinput", "core/airlink-update", "core/airlink-remote", "app-rs/shell", "app-rs/launcher", "app-rs/package"]
 
 [workspace.package]
-version = "0.5.6"
+version = "0.6.0"
 edition = "2024"
 license-file = "LICENSE"
 
@@ -18,3 +18,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [profile.release]
 lto = "thin"
+
+# Konrul on Android (app-rs/android: cargo-ndk from Gradle): release, with line tables for its crashes.
+[profile.android]
+inherits = "release"
+debug = "line-tables-only"

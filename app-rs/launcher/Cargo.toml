@@ -1,0 +1,12 @@
+# airlink.exe in Konrul's Windows zip (src/main.rs): starts konrul.exe beside it. Built for Windows only
+# (scripts/release/build-windows.sh); elsewhere it does nothing.
+[package]
+name = "konrul-launcher"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[[bin]]
+name = "airlink"
+path = "src/main.rs"

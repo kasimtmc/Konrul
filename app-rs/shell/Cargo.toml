@@ -1,0 +1,20 @@
+# konrul_shell.dll: Konrul's entries in Windows 11's new right-click menu (src/lib.rs). Built for Windows only
+# (scripts/release/build-windows.sh); elsewhere it is an empty library.
+[package]
+name = "konrul-shell"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[lib]
+name = "konrul_shell"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_Storage_FileSystem",
+    "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Threading", "Win32_UI_Shell",
+    "Win32_UI_Shell_Common"] }
+# (the #[implement] macro names windows_core)
+windows-core = "0.62"

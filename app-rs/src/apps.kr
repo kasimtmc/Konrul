@@ -1,0 +1,86 @@
+// A paired phone's apps (the C++ app's ui_screen.cpp, moved as it was); their own windows, the phone's screen and
+// sharing this computer's screen are in screen.kr.
+
+package com.plyg.konrul
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// ---- A paired phone's apps, each on a display of its own (advanced mode, on a computer) -----
+
+@Kompozable
+fun AppsScreen(app: App) {
+    val phone = app.smsPhone()
+    val apps = app.phoneApps()
+    val windows = app.appWindows()
+    LaunchedEffect(phone) {
+        if (phone.isNotEmpty() && apps.isEmpty()) app.requestPhoneApps()
+    }
+    if (phone.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            EmptyState(AppIcons.Apps, tr("Telefon bağlı değil"), tr("Uygulamalar için eşleşmiş bir Android telefon çevrimiçi olmalı."))
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (windows.isNotEmpty()) {
+                FlowRow(modifier = Modifier.fillMaxWidth().padding(12.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (w in windows) {
+                        TextButton(onClick = { app.showAppWindow(w.session) }) { Text(w.label) }
+                    }
+                }
+            }
+            AppGrid(app, apps)
+        }
+    }
+}
+
+@Kompozable
+fun AppGrid(app: App, apps: List<PhoneApp>) {
+    var query by remember { mutableStateOf("") }
+    if (apps.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Hint(if (app.phoneAppsLoading()) tr("Uygulamalar telefondan alınıyor…") else tr("Uygulama yok."), loading = app.phoneAppsLoading())
+        }
+    } else {
+        val shown: List<PhoneApp> = apps.filter { query.isEmpty() || matchesQuery(it.label, query) }
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text(tr("Uygulama ara")) },
+                                  modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(8.dp))
+                Tip(tr("Yenile")) { IconButton(onClick = { app.requestPhoneApps() }) { Icon(CoolIcons.Refresh, contentDescription = tr("Yenile")) } }
+            }
+            Text(if (app.canMakeAppShortcuts()) trf("{} uygulama · sağ tıklayarak kısayol oluşturabilirsiniz", shown.size) else trf("{} uygulama", shown.size),
+                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                 modifier = Modifier.padding(20.dp, 0.dp))
+            LazyVerticalGrid(GridCells.Adaptive(96.dp), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
+                             verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(shown) { a ->
+                    // A right click's menu: open it, or make a shortcut that opens it in its own window.
+                    ContextMenuArea(items = {
+                        if (app.canMakeAppShortcuts()) listOf(
+                            ContextMenuItem(tr("Aç")) { app.openPhoneApp(a) },
+                            ContextMenuItem(tr("Uygulama menüsüne kısayol ekle")) { app.makeAppShortcut(a, false) },
+                            ContextMenuItem(tr("Masaüstüne kısayol ekle")) { app.makeAppShortcut(a, true) },
+                        ) else listOf(ContextMenuItem(tr("Aç")) { app.openPhoneApp(a) })
+                    }) {
+                    Column(modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(16.dp))
+                                         .clickable(onClick = { app.openPhoneApp(a) }).padding(6.dp, 10.dp),
+                           horizontalAlignment = Alignment.CenterHorizontally) {
+                        val icon = a.icon
+                        if (icon == null) Box(modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)))
+                        else Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(a.label, style = MaterialTheme.typography.bodySmall, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
+                    }
+                }
+            }
+        }
+    }
+}
+

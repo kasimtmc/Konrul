@@ -1,0 +1,909 @@
+// The tray icon and its panel: devices, the phone's media, messages, notifications and calls at a glance (the C++
+// app's ui.cpp AirLinkTray and ui_tray_panel.cpp, moved as they were).
+
+package com.plyg.konrul
+
+import kotlinx.coroutines.launch
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// The tray panel's tabs under the devices: the phone's (when one is online) and a drive's each.
+const val TRAY_NOTIFICATIONS = 0
+const val TRAY_MESSAGES = 1
+const val TRAY_CALLS = 2
+const val TRAY_CONTACTS = 3
+const val TRAY_DRIVE = 100
+
+fun trayTabs(phone: Boolean, notifications: Boolean, drives: Int): List<Int> {
+    val tabs = mutableListOf<Int>()
+    if (phone || notifications) tabs.add(TRAY_NOTIFICATIONS)
+    if (phone) {
+        tabs.add(TRAY_MESSAGES)
+        tabs.add(TRAY_CALLS)
+        tabs.add(TRAY_CONTACTS)
+    }
+    for (i in 0 until drives) tabs.add(TRAY_DRIVE + i)
+    return tabs
+}
+
+fun trayTabIcon(tab: Int): ImageVector = when (tab) {
+    TRAY_NOTIFICATIONS -> CoolIcons.Notifications
+    TRAY_MESSAGES -> AppIcons.Sms
+    TRAY_CALLS -> AppIcons.Phone
+    TRAY_CONTACTS -> CoolIcons.Contacts
+    else -> CoolIcons.Cloud
+}
+
+fun trayTabTitle(tab: Int, accounts: List<CloudAccount>): String = when (tab) {
+    TRAY_NOTIFICATIONS -> tr("Bildirimler")
+    TRAY_MESSAGES -> tr("Son mesajlar")
+    TRAY_CALLS -> tr("Son çağrılar")
+    TRAY_CONTACTS -> tr("Rehber")
+    else -> if (tab >= TRAY_DRIVE && tab - TRAY_DRIVE < accounts.size) cloudTabLabel(accounts, accounts[tab - TRAY_DRIVE]) else ""
+}
+
+// A person's round picture: the name's initials, else a person.
+@Kompozable
+fun CallAvatar(title: String, size: Int) {
+    val cs = MaterialTheme.colorScheme
+    val letters = initials(title)
+    Box(modifier = Modifier.size(size.dp).background(cs.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+        if (letters.isEmpty()) Icon(CoolIcons.Person, contentDescription = null, tint = cs.onPrimaryContainer,
+                                    modifier = Modifier.size((size / 2).dp))
+        else Text(letters, color = cs.onPrimaryContainer,
+                  style = if (size >= 80) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleMedium)
+    }
+}
+
+// The tray icon on a computer: AirLink goes on in the background when its window is closed (it
+// keeps the device reachable), and comes back from here.
+@Kompozable
+fun KonrulTray(app: App, scope: ApplicationScope, showWindow: () -> Unit) {
+    val jobs = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val paused = app.sharingPaused()
+    val online = app.pairedPeers().filter { it.online }
+    val status = if (paused) TRAY_PAUSED else if (app.startError().isNotEmpty() || app.recentError()) TRAY_ERROR
+                 else if (!app.ready()) TRAY_STARTING else if (online.isEmpty()) TRAY_NO_DEVICES
+                 else TRAY_CONNECTED
+    // Something came (files, clipboard text): the icon blinks purple a few times.
+    val received = app.receivedCount()
+    var flash by remember { mutableStateOf(false) }
+    LaunchedEffect(received) {
+        if (received > 0) {
+            repeat(6) {
+                flash = !flash
+                delay(350)
+            }
+            flash = false
+        }
+    }
+    val trayState = rememberTrayState()
+    // (Windows' notifications: KompozR's own, the C++ app's icon balloons not needed)
+    val shown = if (flash) TRAY_RECEIVED else status
+    val icon = remember(shown) { BitmapPainter(statusTrayIcon(shown)) }
+    val tip = if (paused) tr("Konrul · paylaşım duraklatıldı") else if (status == TRAY_ERROR) tr("Konrul · işlem hatası")
+              else if (status == TRAY_STARTING) tr("Konrul · başlatılıyor")
+              else if (online.isEmpty()) tr("Konrul · bağlı cihaz yok") else trf("Konrul · {} cihaz bağlı", online.size)
+    // The panel widget (Plasma) colors its icon as this one.
+    val statusName = if (status == TRAY_CONNECTED) "connected" else if (status == TRAY_NO_DEVICES) "nodevices"
+                     else if (status == TRAY_PAUSED) "paused" else if (status == TRAY_ERROR) "error" else "starting"
+    LaunchedEffect(statusName, tip, received) { publishStatus(statusName, tip, received) }
+    // A click on the icon opens the panel there; a click while it is open closes it (or Escape). A
+    // click elsewhere leaves it open, so files can be dragged to it from a file manager; with the
+    // pointer over it the keyboard is its own, for Ctrl+V. (A click right after it closed is the
+    // one that closed it, and leaves it closed.)
+    var panel by remember { mutableStateOf<WindowPopup?>(null) }
+    var panelClosedAt by remember { mutableStateOf(0L) }
+    val togglePanel = { at: IntOffset? ->
+        if (panel != null) {
+            panel = null
+            panelClosedAt = nowMs()
+        } else if (nowMs() - panelClosedAt > 400) {
+            panel = WindowPopup(anchor = at, dismissOnFocusLoss = false, focusOnHover = true)
+        }
+    }
+    // (Windows' notification area acts on a double click by default: a single click opens the panel there too)
+    Tray(icon = icon, tooltip = tip, onAction = { at -> togglePanel(at) }, actionOnSingleClick = true, state = trayState) {
+        Item(tr("Konrul'u aç"), onClick = { showWindow() })
+        val paired = app.pairedPeers()
+        if (paired.isNotEmpty()) {
+            Separator()
+            for (peer in paired) {
+                Menu(peer.name, enabled = app.ready() && !paused && peer.online) {
+                    Item(tr("Dosya gönder…"), onClick = { jobs.launch { pickAndSend(app, peer.id) } })
+                    Item(tr("Panoyu gönder"), onClick = { app.sendClipboard(peer.id, clipboard.getText()?.text ?: "") })
+                    if (peer.platform == "android") {
+                        Separator()
+                        Item(tr("Ekranı göster"), onClick = { app.startScreen(peer.id) })
+                    }
+                }
+            }
+        }
+        Separator()
+        Item(tr("Gelen dosyaları aç"), onClick = { openFile(app.me().downloadDir) })
+        Item(if (paused) tr("Paylaşımı sürdür") else if (!app.ready()) tr("Bağlantıyı yeniden dene") else tr("Paylaşımı duraklat"),
+             onClick = { app.setSharingPaused(!paused && app.ready()) })
+        Separator()
+        Item(tr("Çık"), onClick = { scope.exitApplication() })
+    }
+    // The app started again (its menu entry, a shortcut) while it runs: its window comes back.
+    val show = app.showRequest()
+    LaunchedEffect(show) {
+        if (show > 0) showWindow()
+    }
+    // The Plasma panel widget's click (`airlink --panel X Y`): the panel at that point, as a tray click.
+    val request = app.panelRequest()
+    LaunchedEffect(request.serial) {
+        if (request.serial > 0) togglePanel(if (request.x == 0 && request.y == 0) null else IntOffset(request.x, request.y))
+    }
+    val open = panel
+    if (open != null) {
+        Window(onCloseRequest = {
+                   panel = null
+                   panelClosedAt = nowMs()
+               }, popup = open, transparent = true, title = "Konrul · panel", state = rememberWindowState(size = DpSize(380.dp, 600.dp))) {
+            // Rounded: the window is see-through outside this surface (opaque and square where the
+            // platform can't have it).
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
+                TrayPanel(app, onExit = { scope.exitApplication() }, onOpenApp = {
+                    panel = null
+                    panelClosedAt = nowMs()
+                    showWindow()
+                })
+            }
+        }
+    }
+}
+
+
+// What AirLink offers without its window: the devices and their quick actions, the phone's media,
+// messages, notifications, calls and contacts.
+@Kompozable
+fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val text = LocalClipboardManager.current
+    // (files copied or cut in a file manager: the clipboard's file:// items)
+    val system = LocalClipboard.current
+    val online = app.pairedPeers().filter { it.online }
+    val phone = online.any { it.platform == "android" }
+    var copied by remember { mutableStateOf((system.getClipEntryNow()?.files() ?: listOf())) }
+    var panelTab by remember { mutableStateOf(TRAY_NOTIFICATIONS) }
+    // A call ringing or going on: the calls tab comes up, with the call's controls in it.
+    val activeCall = app.activeCall()
+    val incoming = app.incomingCall()
+    LaunchedEffect(incoming != null, activeCall != null) {
+        if (incoming != null || activeCall != null) panelTab = TRAY_CALLS
+    }
+    var query by remember { mutableStateOf("") }
+    var replyThread by remember { mutableStateOf("") }
+    var replyKey by remember { mutableStateOf("") }  // the notification being answered
+    var replyText by remember { mutableStateOf("") }
+    // Ctrl+V sends what is copied (files, else text) to the chosen device: the panel closes when
+    // anything else is clicked, so dragging onto it can't work.
+    var chosen by remember { mutableStateOf("") }
+    var pasted by remember { mutableStateOf("") }
+    val target = if (online.any { it.id == chosen }) chosen
+                 else if (online.any { it.platform == "android" }) online.first { it.platform == "android" }.id
+                 else if (online.isNotEmpty()) online.first().id else ""
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Passwords in the clipboard history go as the panel closes.
+    DisposableEffect(Unit) {
+        onDispose { app.dropPasswords() }
+    }
+    LaunchedEffect(phone) {
+        if (phone) {
+            app.requestPhoneMedia()
+            app.requestSmsThreads()
+            app.requestCallLog()
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            copied = (system.getClipEntryNow()?.files() ?: listOf())
+            delay(1500)
+        }
+    }
+    // The top (devices, media, the tab bar) stays while the tab's list scrolls under it. Scrolling down
+    // first shrinks the device cards little by little; past the threshold they go two to a row, as
+    // icon buttons, and the media card and the tab bar grow lower. Scrolling back up, once the list is
+    // at its start, undoes it the same way.
+    val density = LocalDensity.current.density
+    val range = 96f * density
+    var collapse by remember { mutableStateOf(0f) }
+    var compact by remember { mutableStateOf(false) }
+    val connection = remember(range) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0f || collapse >= range) return Offset.Zero
+                val next = (collapse - available.y).coerceAtMost(range)
+                val used = next - collapse
+                collapse = next
+                if (collapse >= range) compact = true
+                return Offset(0f, -used)
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || collapse <= 0f) return Offset.Zero
+                val next = (collapse - available.y).coerceAtLeast(0f)
+                val used = collapse - next
+                collapse = next
+                if (collapse < range * 0.8f) compact = false
+                return Offset(0f, used)
+            }
+        }
+    }
+    val shrink = if (compact) 1f else (collapse / range).coerceIn(0f, 1f)
+    Column(modifier = Modifier.fillMaxSize().background(cs.surfaceContainer).nestedScroll(connection)
+                   .onKeyEvent { e ->
+                       if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || e.isAltPressed || e.key != Key.V) false
+                       else if (target.isEmpty()) {
+                           pasted = tr("Gönderilecek çevrimiçi cihaz yok")
+                           true
+                       } else {
+                           val files = (system.getClipEntryNow()?.files() ?: listOf())
+                           val copiedText = text.getText()?.text ?: ""
+                           if (files.isNotEmpty()) {
+                               app.sendFiles(target, files)
+                               pasted = if (files.size == 1) trf("1 dosya {} cihazına gönderildi", app.peerName(target))
+                                        else trf("{} dosya {} cihazına gönderildi", files.size, app.peerName(target))
+                           } else if (copiedText.isNotEmpty()) {
+                               app.sendClipboard(target, copiedText)
+                               pasted = trf("Metin {} cihazının panosuna gönderildi", app.peerName(target))
+                           } else {
+                               pasted = tr("Panoda gönderilecek dosya ya da metin yok")
+                           }
+                           true
+                       }
+                   }
+                   .focusRequester(focus)
+                   .focusable()) {
+    val media = app.phoneMedia()
+    val notifications = app.phoneNotifications()
+    val threads = app.smsThreads()
+    val calls = app.callLog()
+    val drives = drivesState()
+    val panelTabs = trayTabs(phone, notifications.isNotEmpty(), drives.accounts().size)
+    val shownTab = if (panelTabs.contains(panelTab)) panelTab else if (panelTabs.isEmpty()) -1 else panelTabs.first()
+    val tabButton by animateDpAsState(if (compact) 36.dp else 48.dp)
+    val tabIcon by animateDpAsState(if (compact) 18.dp else 22.dp)
+    val tabPad by animateDpAsState(if (compact) 2.dp else 4.dp)
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, end = 12.dp),
+           verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Konrul", style = MaterialTheme.typography.titleMedium)
+                    Text(if (online.isEmpty()) tr("Bağlı cihaz yok") else trf("{} cihaz bağlı", online.size),
+                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+                TextButton(onClick = onOpenApp) { Text(tr("Konrul'u aç")) }
+                TextButton(onClick = onExit) { Text(tr("Çık")) }
+            }
+        // A file offer (or a pairing) waiting: answered here too.
+        val asked = app.prompt()
+        if (asked != null) TrayPrompt(app, asked)
+        // A newer Konrul: said here too, with its button.
+        val update = updatesState().info()
+        if (update.status == "available" || update.status == "downloading" || update.status == "installing") {
+            Row(modifier = Modifier.fillMaxWidth().background(cs.primaryContainer, RoundedCornerShape(12.dp)).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(updateLine(update), style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer, modifier = Modifier.weight(1f),
+                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (update.status == "available") TextButton(onClick = { updatesState().install() }) { Text(updateAction()) }
+            }
+        }
+        if (target.isNotEmpty() && !compact) {
+            Text(if (pasted.isNotEmpty()) pasted
+                 else trf("Ctrl+V: kopyaladığınız dosyalar ya da metin {} cihazına gider", app.peerName(target)),
+                 style = MaterialTheme.typography.bodySmall, color = if (pasted.isNotEmpty()) cs.primary else cs.onSurfaceVariant,
+                 modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        // Devices: one under the other, shrinking as the list scrolls; past the threshold two to a row.
+        if (online.isEmpty()) {
+            Text(tr("Eşleşmiş cihazlarınızdan biri çevrimiçi olunca burada görünür."), style = MaterialTheme.typography.bodySmall,
+                 color = cs.onSurfaceVariant, modifier = Modifier.padding(4.dp))
+        } else {
+            AnimatedContent(targetState = compact) { small ->
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (small) {
+                        for (pair in online.chunked(2)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (peer in pair) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        TrayDevice(app, peer, copied, text, peer.id == target && online.size > 1, 1f, true, onChoose = { chosen = peer.id })
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    } else {
+                        for (peer in online) {
+                            TrayDevice(app, peer, copied, text, peer.id == target && online.size > 1, shrink, false, onChoose = { chosen = peer.id })
+                        }
+                    }
+                }
+            }
+        }
+        // Media
+        if (media.active && phone) TrayMedia(app, media, compact)
+        // The rest, one tab at a time: its icon buttons here, its list below.
+        if (panelTabs.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(24.dp)).padding(tabPad),
+                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                for (t in panelTabs) {
+                    val selected = t == shownTab
+                    Tip(trayTabTitle(t, drives.accounts())) { IconButton(onClick = { panelTab = t },
+                               modifier = Modifier.size(tabButton).clip(CircleShape).background(if (selected) cs.secondaryContainer else Color.Transparent)) {
+                        if (t >= TRAY_DRIVE) ProviderLogo(drives.accounts()[t - TRAY_DRIVE].provider, tabIcon.value.toInt())
+                        else Icon(trayTabIcon(t), contentDescription = trayTabTitle(t, drives.accounts()), modifier = Modifier.size(tabIcon),
+                                  tint = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant)
+                    } }
+                }
+            }
+        }
+    }
+    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f),
+               contentPadding = PaddingValues(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 12.dp),
+               verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (panelTabs.isNotEmpty()) {
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        TraySection(if (shownTab == TRAY_CALLS && incoming != null) tr("Gelen arama")
+                                    else if (shownTab == TRAY_CALLS && activeCall != null) tr("Süren arama")
+                                    else trayTabTitle(shownTab, drives.accounts()))
+                    }
+                    // The notifications: all of them dismissed at once (on the phone too).
+                    if (shownTab == TRAY_NOTIFICATIONS && notifications.isNotEmpty()) {
+                        Tip(tr("Tümünü temizle")) { IconButton(onClick = { app.dismissAllPhoneNotifications() }, modifier = Modifier.size(32.dp)) {
+                            Icon(AppIcons.ClearAll, contentDescription = tr("Tümünü temizle"), modifier = Modifier.size(20.dp), tint = cs.primary)
+                        } }
+                    }
+                }
+            }
+        }
+        // Notifications
+        if (shownTab == TRAY_NOTIFICATIONS) {
+            if (notifications.isEmpty()) item { TrayEmpty(tr("Telefonda bildirim yok")) }
+            items(notifications.take(8)) { n ->
+                // A message's notification that takes a reply (any app's: its own reply action): a tap
+                // opens the reply field under it, as for a conversation.
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().clickable(enabled = n.canReply, onClick = {
+                            replyKey = if (replyKey == n.key) "" else n.key
+                            replyText = ""
+                        }).padding(4.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${n.app} · ${clockTime(n.time)}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
+                            Text(if (n.title.isEmpty()) n.text else n.title, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                                 overflow = TextOverflow.Ellipsis)
+                            if (n.title.isNotEmpty() && n.text.isNotEmpty()) {
+                                Text(n.text, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2,
+                                     overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Tip(tr("Kapat")) { IconButton(onClick = { app.dismissPhoneNotification(n) }) { Icon(CoolIcons.Close, contentDescription = tr("Kapat")) } }
+                    }
+                    if (n.canReply && replyKey == n.key) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, singleLine = true, label = { Text(tr("Yanıt")) },
+                                              modifier = Modifier.weight(1f))
+                            Tip(tr("Gönder")) { IconButton(onClick = {
+                                    app.replyPhoneNotification(n, replyText)
+                                    replyKey = ""
+                                    replyText = ""
+                                }, enabled = replyText.isNotBlank()) { Icon(CoolIcons.Send, contentDescription = tr("Gönder")) } }
+                        }
+                    }
+                }
+            }
+        }
+        // Messages
+        if (shownTab == TRAY_MESSAGES) {
+            if (threads.isEmpty()) item { TrayEmpty(tr("Mesaj yok")) }
+            items(threads.take(8)) { t ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().clickable(onClick = {
+                            replyThread = if (replyThread == t.address) "" else t.address
+                            replyText = ""
+                        }).padding(4.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CallAvatar(t.title(), 32)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(t.title(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.snippet, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1,
+                                 overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(clockTime(t.date), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    }
+                    if (replyThread == t.address) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, singleLine = true, label = { Text(tr("Yanıt")) },
+                                              modifier = Modifier.weight(1f))
+                            Tip(tr("Gönder")) { IconButton(onClick = {
+                                    app.sendSms(t.address, replyText)
+                                    replyThread = ""
+                                    replyText = ""
+                                }, enabled = replyText.isNotBlank()) { Icon(CoolIcons.Send, contentDescription = tr("Gönder")) } }
+                        }
+                    }
+                }
+            }
+        }
+        // Calls
+        if (shownTab == TRAY_CALLS && incoming != null) {
+            item { TrayIncomingCall(app, incoming) }
+        } else if (shownTab == TRAY_CALLS && activeCall != null) {
+            item { TrayCall(app, activeCall) }
+        } else if (shownTab == TRAY_CALLS) {
+            if (calls.isEmpty()) item { TrayEmpty(tr("Çağrı yok")) }
+            items(calls.take(8)) { c ->
+                Row(modifier = Modifier.fillMaxWidth().padding(4.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CallAvatar(c.title(), 32)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(c.title(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                             color = if (c.type == "missed") cs.error else cs.onSurface)
+                        Text("${callTypeLabel(c.type)} · ${clockTime(c.date)}", style = MaterialTheme.typography.bodySmall,
+                             color = cs.onSurfaceVariant)
+                    }
+                    Tip(tr("Ara")) { IconButton(onClick = { app.dial(c.number) }) { Icon(AppIcons.Phone, contentDescription = tr("Ara")) } }
+                }
+            }
+        }
+        // Contacts
+        if (shownTab == TRAY_CONTACTS) {
+            item {
+                OutlinedTextField(value = query, onValueChange = {
+                        query = it
+                        if (it.length >= 2) app.searchContacts(it)
+                    }, singleLine = true, label = { Text(tr("Kişi ya da numara ara")) }, modifier = Modifier.fillMaxWidth())
+            }
+            if (query.length >= 2) {
+                items(app.contactResults().take(5)) { c ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(4.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CallAvatar(c.name, 32)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(c.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (c.label.isEmpty()) c.number else "${c.label} · ${c.number}", style = MaterialTheme.typography.bodySmall,
+                                 color = cs.onSurfaceVariant)
+                        }
+                        Tip(tr("Ara")) { IconButton(onClick = { app.dial(c.number) }) { Icon(AppIcons.Phone, contentDescription = tr("Ara")) } }
+                        Tip(tr("Mesaj")) { IconButton(onClick = { replyThread = c.number; replyText = "" }) { Icon(AppIcons.Sms, contentDescription = tr("Mesaj")) } }
+                    }
+                    if (replyThread == c.number) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, singleLine = true, label = { Text(tr("Mesaj")) },
+                                              modifier = Modifier.weight(1f))
+                            Tip(tr("Gönder")) { IconButton(onClick = {
+                                    app.sendSms(c.number, replyText)
+                                    replyThread = ""
+                                    replyText = ""
+                                }, enabled = replyText.isNotBlank()) { Icon(CoolIcons.Send, contentDescription = tr("Gönder")) } }
+                        }
+                    }
+                }
+                if (query.any { it.isDigit() }) {
+                    item {
+                        TextButton(onClick = { app.dial(query) }) { Text(trf("{} numarasını ara", query)) }
+                    }
+                }
+            }
+        }
+        // A cloud drive: its space, what goes on, the latest of its history, and an upload.
+        if (shownTab >= TRAY_DRIVE) {
+            val account = drives.accounts()[shownTab - TRAY_DRIVE]
+            item { TrayDrive(drives, account) }
+            items(drives.jobs().filter { it.accountId == account.id }.take(3)) { j -> CloudJobRow(drives, j) }
+            items(drives.history(account.id).take(5)) { r ->
+                Row(modifier = Modifier.fillMaxWidth().padding(4.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (r.upload) AppIcons.Upload else AppIcons.Download, contentDescription = null,
+                         tint = if (r.error.isEmpty()) cs.primary else cs.error, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(r.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(cloudRecordLine(r, app.peerName(r.sendTo)), style = MaterialTheme.typography.bodySmall,
+                             color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (!r.upload && r.sendTo.isEmpty() && r.error.isEmpty()) {
+                        Tip(tr("Aç")) { IconButton(onClick = { openFile(r.path) }) { Icon(AppIcons.OpenInNew, contentDescription = tr("Aç")) } }
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+// What a device asks: its files (or pairing code) and the answer's buttons.
+@Kompozable
+fun TrayPrompt(app: App, prompt: Prompt) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth().background(cs.secondaryContainer, RoundedCornerShape(12.dp)).padding(start = 12.dp, top = 10.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (prompt.isApp) AppIcons.Apps else if (prompt.isPairing) AppIcons.Link else AppIcons.Download, contentDescription = null, tint = cs.onSecondaryContainer)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(if (prompt.isApp) trf("{} Konrul'u kullanmak istiyor", prompt.peerName)
+                 else if (prompt.isPairing) trf("{} eşleşmek istiyor", prompt.peerName) else trf("{} dosya göndermek istiyor", prompt.peerName),
+                 style = MaterialTheme.typography.titleSmall, color = cs.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (prompt.isApp) {
+            Text(appAccessText(app, prompt), style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer, modifier = Modifier.padding(top = 4.dp))
+        } else if (prompt.isPairing) {
+            Text(trf("Kod: {}", spacedCode(prompt.code)), style = MaterialTheme.typography.bodyMedium, color = cs.onSecondaryContainer,
+                 modifier = Modifier.padding(top = 4.dp))
+        } else {
+            Text(if (prompt.files.size == 1) "${prompt.files[0].path}  ·  ${humanSize(prompt.totalSize)}"
+                 else trf("{} dosya, toplam {}", prompt.files.size, humanSize(prompt.totalSize)),
+                 style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                 modifier = Modifier.padding(top = 4.dp))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { app.respond(prompt.requestId, false) }) { Text(tr("Reddet")) }
+            if (prompt.isApp) TextButton(onClick = { app.allowAppForAWhile(prompt.requestId) }) { Text(tr("30 gün")) }
+            TextButton(onClick = { app.respond(prompt.requestId, true) }) {
+                Text(if (prompt.isApp) tr("Her zaman") else if (prompt.isPairing) tr("Kodlar aynı") else tr("Kabul et"))
+            }
+        }
+    }
+}
+
+@Kompozable
+fun TraySection(title: String) {
+    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+         modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp))
+}
+
+@Kompozable
+fun TrayEmpty(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+         modifier = Modifier.padding(4.dp, 8.dp))
+}
+
+// A connected device in the panel: its actions, and a place to drop files on. `shrink` (0..1) makes it
+// smaller as the panel's list scrolls; `compact` is its half-width form, its actions icon buttons.
+@Kompozable
+fun TrayDevice(app: App, peer: Peer, copied: List<String>, text: ClipboardManager, chosen: Boolean, shrink: Float, compact: Boolean,
+               onChoose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val cs = MaterialTheme.colorScheme
+    var dragging by remember { mutableStateOf(false) }
+    val drop = Modifier.dragAndDropTarget(
+        // (files: by their links' type; the files themselves are read once dropped)
+        shouldStartDragAndDrop = { event: DragAndDropEvent -> event.mimeTypes().contains("text/uri-list") },
+        target = remember(peer.id) {
+            object : DragAndDropTarget {
+                override fun onDrop(event: DragAndDropEvent): Boolean {
+                    dragging = false
+                    app.sendDropped(peer.id, event.clipEntry?.files ?: emptyList(), event.clipEntry?.uris ?: emptyList())
+                    return true
+                }
+                override fun onEntered(event: DragAndDropEvent) { dragging = true }
+                override fun onExited(event: DragAndDropEvent) { dragging = false }
+                override fun onEnded(event: DragAndDropEvent) { dragging = false }
+            }
+        },
+    )
+    val battery = app.phoneBattery(peer.id)
+    val sending = app.transfers().filter { it.peerId == peer.id && !it.incoming && it.active() }
+    // With more than one device, a click on a card makes it the one Ctrl+V sends to (outlined).
+    Card(modifier = drop.fillMaxWidth().clickable(onClick = onChoose)
+                        .then(if (chosen) Modifier.border(2.dp, cs.primary, RoundedCornerShape(12.dp)) else Modifier),
+         colors = CardDefaults.cardColors(containerColor = if (dragging) cs.secondaryContainer else cs.surface)) {
+        if (compact) {
+            Column(modifier = Modifier.fillMaxWidth().padding(10.dp, 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        Icon(AppIcons.forPlatform(peer.platform), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Box(modifier = Modifier.align(Alignment.TopEnd)) { OnlineDot(true) }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(peer.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                         modifier = Modifier.weight(1f))
+                    // The battery short: its icon says whether it charges, then the level.
+                    if (battery.level >= 0) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        val tint = if (battery.charging) Color(0xFF2E7D32) else if (battery.level <= 15) cs.error else cs.onSurfaceVariant
+                        Icon(if (battery.charging) AppIcons.BatteryCharging else AppIcons.Battery, contentDescription = batteryText(battery),
+                             tint = tint, modifier = Modifier.size(14.dp))
+                        Text("%${battery.level}", style = MaterialTheme.typography.labelSmall, color = tint)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    TrayDeviceAction(AppIcons.UploadFile, tr("Dosya"), false, { scope.launch { pickAndSend(app, peer.id) } })
+                    TrayDeviceAction(AppIcons.ContentPaste, tr("Pano"), false, { app.sendClipboard(peer.id, text.getText()?.text ?: "") })
+                    if (copied.isNotEmpty()) {
+                        TrayDeviceAction(AppIcons.Upload, if (copied.size == 1) tr("Kopyalanan dosya") else trf("Kopyalanan {} dosya", copied.size), false,
+                                         { app.sendFiles(peer.id, copied) })
+                    }
+                    if (peer.platform == "android") {
+                        TrayDeviceAction(AppIcons.PhonelinkRing, if (battery.ringing) tr("Çalmayı durdur") else tr("Telefonu bul"), battery.ringing,
+                                         { app.findPhone(peer.id, !battery.ringing) })
+                        TrayDeviceAction(AppIcons.Smartphone, tr("Ekranı göster"), false, { app.startScreen(peer.id) })
+                    }
+                }
+                for (t in sending) {
+                    if (t.waiting || t.total <= 0) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    else LinearProgressIndicator(progress = { t.fraction() }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                }
+            }
+        } else {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp, (8f - 4f * shrink).dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    Icon(AppIcons.forPlatform(peer.platform), contentDescription = null, modifier = Modifier.size((28f - 6f * shrink).dp))
+                    Box(modifier = Modifier.align(Alignment.TopEnd)) { OnlineDot(true) }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(peer.name, style = MaterialTheme.typography.titleSmall)
+                    if (battery.level >= 0 && !dragging) BatteryLine(battery)
+                    // The hint goes away little by little as the card shrinks.
+                    Box(modifier = Modifier.height((18f * (1f - shrink)).dp).clipToBounds().alpha((1f - 2f * shrink).coerceAtLeast(0f))) {
+                        Text(if (dragging) tr("Göndermek için bırakın") else if (chosen) tr("Ctrl+V buraya gönderir") else tr("Dosyaları buraya sürükleyin"),
+                             style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+                if (peer.platform == "android") {
+                    Tip(if (battery.ringing) tr("Çalmayı durdur") else tr("Telefonu bul")) { IconButton(onClick = { app.findPhone(peer.id, !battery.ringing) }) {
+                        Icon(AppIcons.PhonelinkRing, contentDescription = if (battery.ringing) tr("Çalmayı durdur") else tr("Telefonu bul"),
+                             tint = if (battery.ringing) cs.primary else cs.onSurfaceVariant)
+                    } }
+                    Tip(tr("Ekranı göster")) { IconButton(onClick = { app.startScreen(peer.id) }) { Icon(AppIcons.Smartphone, contentDescription = tr("Ekranı göster")) } }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(start = 40.dp)) {
+                AssistChip(onClick = { scope.launch { pickAndSend(app, peer.id) } }, label = { Text(tr("Dosya")) },
+                           leadingIcon = { Icon(AppIcons.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp)) })
+                AssistChip(onClick = { app.sendClipboard(peer.id, text.getText()?.text ?: "") }, label = { Text(tr("Pano")) },
+                           leadingIcon = { Icon(AppIcons.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp)) })
+                if (copied.isNotEmpty()) {
+                    AssistChip(onClick = { app.sendFiles(peer.id, copied) },
+                               label = { Text(if (copied.size == 1) tr("Kopyalanan dosya") else trf("Kopyalanan {} dosya", copied.size)) },
+                               leadingIcon = { Icon(AppIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp)) })
+                }
+            }
+            // Files on their way to it: progress and × (cancel).
+            for (t in sending) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 40.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(trayTransferLine(t), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1,
+                             overflow = TextOverflow.Ellipsis)
+                        if (t.waiting || t.total <= 0) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                        else LinearProgressIndicator(progress = { t.fraction() }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
+                    Tip(tr("İptal")) { IconButton(onClick = { app.cancelTransfer(t.id) }, modifier = Modifier.size(32.dp)) {
+                        Icon(CoolIcons.Close, contentDescription = tr("İptal"), modifier = Modifier.size(18.dp))
+                    } }
+                }
+            }
+        }
+        }
+    }
+}
+
+// A device's action in its half-width card: a small icon button with its name as the tip.
+@Kompozable
+fun TrayDeviceAction(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Tip(label) { IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+        Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = if (on) cs.primary else cs.onSurfaceVariant)
+    } }
+}
+
+// What plays on the phone: its cover, title and the transport buttons; lower in the compact panel.
+@Kompozable
+fun TrayMedia(app: App, media: PhoneMedia, compact: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val artSize by animateDpAsState(if (compact) 36.dp else 56.dp)
+    val cover = media.art
+    val pad by animateDpAsState(if (compact) 6.dp else 10.dp)
+    val button by animateDpAsState(if (compact) 34.dp else 48.dp)
+    val icon by animateDpAsState(if (compact) 20.dp else 24.dp)
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(pad), verticalAlignment = Alignment.CenterVertically) {
+            if (cover != null) {
+                Image(bitmap = cover, contentDescription = null, modifier = Modifier.size(artSize).clip(RoundedCornerShape(8.dp)))
+            } else {
+                Box(modifier = Modifier.size(artSize).background(cs.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.VolumeUp, contentDescription = null, tint = cs.onPrimaryContainer, modifier = Modifier.size(icon))
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                // Both lines scroll in place when they don't fit.
+                Text(media.title, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
+                     maxLines = 1, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+                Text(if (media.artist.isEmpty()) media.app else "${media.artist} · ${media.app}",
+                     style = MaterialTheme.typography.labelSmall,
+                     color = cs.onSurfaceVariant, maxLines = 1, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE))
+            }
+            Tip(tr("Önceki")) { IconButton(onClick = { app.phoneMediaControl("previous") }, enabled = media.canPrevious, modifier = Modifier.size(button)) {
+                Icon(CoolIcons.KeyboardArrowLeft, contentDescription = tr("Önceki"), modifier = Modifier.size(icon))
+            } }
+            Tip(if (media.playing) tr("Duraklat") else tr("Çal")) { IconButton(onClick = { app.phoneMediaControl("toggle") }, modifier = Modifier.size(button)) {
+                Icon(if (media.playing) CoolIcons.Pause else CoolIcons.PlayArrow, contentDescription = if (media.playing) tr("Duraklat") else tr("Çal"),
+                     modifier = Modifier.size(icon))
+            } }
+            Tip(tr("Sonraki")) { IconButton(onClick = { app.phoneMediaControl("next") }, enabled = media.canNext, modifier = Modifier.size(button)) {
+                Icon(CoolIcons.KeyboardArrowRight, contentDescription = tr("Sonraki"), modifier = Modifier.size(icon))
+            } }
+        }
+    }
+}
+
+// The call screen made small for the panel: who and how long, the controls in a row, hang up.
+@Kompozable
+fun TrayCall(app: App, call: ActiveCall) {
+    val cs = MaterialTheme.colorScheme
+    var now by remember { mutableStateOf(nowMs()) }
+    var keypad by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
+    var routes by remember { mutableStateOf(false) }
+    LaunchedEffect(call.since) {
+        while (true) {
+            now = nowMs()
+            delay(1000)
+        }
+    }
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surface)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CallAvatar(call.title(), 48)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(call.title(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (call.name.isNotEmpty() && call.number.isNotEmpty()) {
+                        Text(call.number, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                    }
+                    Text(if (call.state == "dialing") tr("Aranıyor…") else "${callStateLabel(call)} · ${elapsed(call.since, now)}",
+                         style = MaterialTheme.typography.labelLarge, color = if (call.held) cs.tertiary else cs.primary)
+                }
+                Box(modifier = Modifier.size(48.dp).background(cs.error, CircleShape).clickable(onClick = { app.callControl("call.hangup", "{}") }),
+                    contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.CallEnd, contentDescription = tr("Aramayı kapat"), tint = cs.onError, modifier = Modifier.size(24.dp))
+                }
+            }
+            Text(if (app.callAudioOn()) app.callAudioStatus() else trf("Ses: {} (telefon)", routeLabel(call.route)),
+                 style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp))
+            if (keypad) {
+                Text(if (typed.isEmpty()) " " else typed, style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(6.dp))
+                for (row in keypadRows()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (key in row) {
+                            Box(modifier = Modifier.clickable(onClick = {
+                                    typed = typed + key
+                                    app.callControl("call.dtmf", "{\"digit\":\"" + key + "\"}")
+                                }).size(44.dp).background(cs.surfaceVariant, CircleShape),
+                                contentAlignment = Alignment.Center) {
+                                Text(key, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                TextButton(onClick = { keypad = false }) { Text(tr("Tuş takımını gizle")) }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TrayCallAction(if (call.muted) AppIcons.MicOff else AppIcons.Mic, if (call.muted) tr("Sessizde") else tr("Sessiz"),
+                                   call.muted, true, { app.callControl("call.mute", if (call.muted) "{\"on\":false}" else "{\"on\":true}") })
+                    TrayCallAction(AppIcons.Dialpad, tr("Tuşlar"), false, call.fullControl, { keypad = true })
+                    TrayCallAction(if (call.held) CoolIcons.PlayArrow else CoolIcons.Pause, if (call.held) tr("Sürdür") else tr("Beklet"),
+                                   call.held, call.fullControl && call.canHold,
+                                   { app.callControl("call.hold", if (call.held) "{\"on\":false}" else "{\"on\":true}") })
+                    Box {
+                        TrayCallAction(if (call.route == "bluetooth") AppIcons.Bluetooth else AppIcons.VolumeUp,
+                                       routeLabel(call.route), call.route == "speaker", call.routes.size > 1, { routes = true })
+                        DropdownMenu(expanded = routes, onDismissRequest = { routes = false }) {
+                            for (r in call.routes) {
+                                DropdownMenuItem(text = { Text(routeLabel(r)) },
+                                                 onClick = {
+                                                     routes = false
+                                                     app.callControl("call.route", routeBody(r))
+                                                 },
+                                                 leadingIcon = { if (call.route == r) Icon(CoolIcons.Check, contentDescription = null) })
+                            }
+                        }
+                    }
+                    TrayCallAction(AppIcons.Computer, if (app.callAudioOn()) tr("Bilgisayarda") else tr("Bilgisayar"),
+                                   app.callAudioOn(), app.canBridgeCallAudio(),
+                                   { if (app.callAudioOn()) app.stopCallAudio() else app.startCallAudio() })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    Tip(tr("Sesi azalt")) { IconButton(onClick = { app.callControl("call.volume", "{\"delta\":-1}") }) {
+                        Icon(AppIcons.VolumeDown, contentDescription = tr("Sesi azalt"))
+                    } }
+                    LinearProgressIndicator(progress = { if (call.volumeMax > 0) call.volume.toFloat() / call.volumeMax else 0f },
+                                            modifier = Modifier.weight(1f))
+                    Tip(tr("Sesi artır")) { IconButton(onClick = { app.callControl("call.volume", "{\"delta\":1}") }) {
+                        Icon(AppIcons.VolumeUp, contentDescription = tr("Sesi artır"))
+                    } }
+                }
+            }
+        }
+    }
+}
+
+// A small round call control with its label under it.
+@Kompozable
+fun TrayCallAction(icon: ImageVector, label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val container = if (selected) cs.primary else cs.surfaceVariant
+    val content = if (!enabled) cs.onSurface.copy(alpha = 0.38f) else if (selected) cs.onPrimary else cs.onSurfaceVariant
+    Column(modifier = Modifier.width(62.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = (if (enabled) Modifier.clickable(onClick = onClick) else Modifier).size(44.dp)
+                           .background(if (enabled) container else cs.surfaceVariant.copy(alpha = 0.5f), CircleShape),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = content, modifier = Modifier.size(20.dp))
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+             color = if (enabled) cs.onSurface else cs.onSurface.copy(alpha = 0.38f))
+    }
+}
+
+// A phone ringing, in the panel: who, decline, answer (here or on the phone).
+@Kompozable
+fun TrayIncomingCall(app: App, call: IncomingCall) {
+    val cs = MaterialTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = cs.surface)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CallAvatar(call.title(), 48)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(call.title(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (call.name.isNotEmpty() && call.number.isNotEmpty()) call.number else app.peerName(call.peerId),
+                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                }
+                Box(modifier = Modifier.size(48.dp).background(cs.error, CircleShape).clickable(onClick = { app.rejectCall() }),
+                    contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.CallEnd, contentDescription = tr("Reddet"), tint = cs.onError, modifier = Modifier.size(24.dp))
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(modifier = Modifier.size(48.dp).background(Color(0xFF2E7D32), CircleShape).clickable(onClick = { app.answerCall() }),
+                    contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.Phone, contentDescription = tr("Yanıtla"), tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+            if (app.canBridgeCallAudio()) {
+                FilledTonalButton(onClick = { app.answerCallOnComputer() }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Icon(AppIcons.Computer, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(tr("Yanıtla, bilgisayardan konuş"))
+                }
+            }
+        }
+    }
+}
+
+// A drive's tab head: the account, its space and an upload button.
+@Kompozable
+fun TrayDrive(drives: Drives, account: CloudAccount) {
+    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(account.id) { drives.openRoot(account.id) }
+    val view = drives.view(account.id)
+    Row(modifier = Modifier.fillMaxWidth().padding(4.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(if (account.email.isEmpty()) account.name else account.email, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                 overflow = TextOverflow.Ellipsis)
+            val quota = quotaText(view)
+            if (quota.isNotEmpty()) Text(quota, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+            if (view.total > 0) LinearProgressIndicator(progress = { quotaFraction(view) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        FilledTonalButton(onClick = { scope.launch { pickAndUpload(drives, account.id) } }) {
+            Icon(AppIcons.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(tr("Yükle"))
+        }
+    }
+}

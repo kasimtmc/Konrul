@@ -1,0 +1,218 @@
+// The home screen: a computer's destinations down the left side, the chosen one beside them, and the dialogs over
+// it (the C++ app's ui.cpp Home). A phone has five of them (devices, transfers, clipboard, files, settings) in the
+// navigation suite's bar or rail; a paired phone's messages, calls, apps and gallery are a computer's.
+
+package com.plyg.konrul
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.qr.*
+
+// Home's destinations.
+const val TAB_DEVICES = 0
+const val TAB_MESSAGES = 1
+const val TAB_PHONE = 2
+const val TAB_APPS = 3
+const val TAB_SETTINGS = 4
+const val TAB_CLIPBOARD = 5
+const val TAB_TRANSFERS = 6
+const val TAB_PHONE_FILES = 7
+const val TAB_GALLERY = 8
+const val TAB_CLOUD = 100  // a cloud drive account's tab: TAB_CLOUD + its index
+
+fun tabTitle(tab: Int): String = when (tab) {
+    TAB_DEVICES -> tr("Cihazlar")
+    TAB_MESSAGES -> tr("Mesajlar")
+    TAB_PHONE -> tr("Telefon")
+    TAB_APPS -> tr("Uygulamalar")
+    TAB_SETTINGS -> tr("Ayarlar")
+    TAB_CLIPBOARD -> tr("Pano")
+    TAB_TRANSFERS -> tr("Aktarımlar")
+    TAB_PHONE_FILES -> tr("Dosyalar")
+    TAB_GALLERY -> tr("Galeri")
+    else -> "Konrul"
+}
+
+@Kompozable
+fun Home() {
+    val app = appState()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(0) }
+    val clipboard = LocalClipboardManager.current
+    val activeCall = app.activeCall()
+    var minimizedCall by remember { mutableStateOf(0L) }
+    var pairQr by remember { mutableStateOf(false) }
+    var scanQr by remember { mutableStateOf(false) }
+    val drives = drivesState()
+    val desktop = isDesktop()
+    val cloudAccounts = if (app.ready() && desktop) drives.accounts() else listOf()
+    if (!desktop && (tab == TAB_MESSAGES || tab == TAB_PHONE || tab == TAB_APPS || tab == TAB_GALLERY || tab >= TAB_CLOUD)) tab = TAB_DEVICES
+    // (a tab whose account was just removed goes back to Settings, where it was removed)
+    if (tab >= TAB_CLOUD && tab - TAB_CLOUD >= cloudAccounts.size) tab = TAB_SETTINGS
+    val cloudIndex = if (tab >= TAB_CLOUD) tab - TAB_CLOUD else -1
+    // A call in progress fills a computer's window until it is made small (its bar on top then).
+    val callOpen = desktop && activeCall != null && minimizedCall != activeCall.since
+    // A phone's tabs: the suite's bar (or a rail where the screen is wide); none until the core is up.
+    val navType = if (desktop || !app.ready()) NavigationSuiteType.None else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
+
+    // Received files and text notify only while Konrul's window isn't the focused one.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) { setAppForeground(focused) }
+    DisposableEffect(Unit) { onDispose { setAppForeground(false) } }
+
+    // The notices as snackbars (those of while the window was closed left out: old news by now).
+    val noticeCount = app.noticeCount()
+    var shownNotices by remember { mutableStateOf(-1) }
+    LaunchedEffect(noticeCount) {
+        val messages = app.takeNotices()
+        if (shownNotices >= 0) for (message in messages) scope.launch { snackbar.showSnackbar(message) }
+        shownNotices = noticeCount
+    }
+
+    NavigationSuiteScaffold(
+        navigationSuiteType = navType,
+        navigationItems = {
+            for (item in listOf(TAB_DEVICES, TAB_TRANSFERS, TAB_CLIPBOARD, TAB_PHONE_FILES, TAB_SETTINGS)) {
+                val icon = when (item) {
+                    TAB_DEVICES -> AppIcons.Devices
+                    TAB_TRANSFERS -> AppIcons.SwapVert
+                    TAB_CLIPBOARD -> AppIcons.ContentPaste
+                    TAB_PHONE_FILES -> AppIcons.Folder
+                    else -> CoolIcons.Settings
+                }
+                NavigationSuiteItem(selected = tab == item, onClick = { tab = item }, icon = { Icon(icon, contentDescription = null) },
+                                    label = { Text(tabTitle(item), maxLines = 1) }, navigationSuiteType = navType)
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        if (desktop && app.ready() && !callOpen) DesktopSideBar(tab, cloudAccounts, onSelect = { tab = it })
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        // (a computer's content on its glass panel, beside the side bar)
+        val pageTitle = if (cloudIndex >= 0) cloudTabLabel(cloudAccounts, cloudAccounts[cloudIndex]) else tabTitle(tab)
+        val panelShape = RoundedCornerShape(if (desktop && app.ready() && !callOpen) 14.dp else 0.dp, 0.dp, 0.dp, 0.dp)
+        Scaffold(
+            modifier = Modifier.weight(1f).fillMaxWidth().then(if (desktop) Modifier.clip(panelShape).background(Glass.content(isSystemInDarkTheme()), panelShape) else Modifier),
+            containerColor = if (desktop) Color.Transparent else MaterialTheme.colorScheme.background,
+            topBar = {
+                if (!callOpen) TopAppBar(
+                    colors = if (desktop) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
+                    title = { Text(pageTitle, fontWeight = if (desktop) FontWeight.Bold else FontWeight.Normal) },
+                    actions = {
+                        // (a computer shows its code; a phone reads a computer's with its camera)
+                        if (tab == TAB_DEVICES && app.ready()) {
+                            Tip(tr("QR koduyla eşleştir")) {
+                                IconButton(onClick = { if (desktop) pairQr = true else scanQr = true }) {
+                                    Icon(AppIcons.QrCode, contentDescription = tr("QR koduyla eşleştir"))
+                                }
+                            }
+                        }
+                        if (tab == TAB_TRANSFERS && app.fileHistory().isNotEmpty()) {
+                            TextButton(onClick = { app.clearFileHistory() }) { Text(tr("Geçmişi temizle")) }
+                        }
+                        if (tab == TAB_CLIPBOARD && app.clipboardHistory().isNotEmpty()) {
+                            TextButton(onClick = { app.clearClipboardHistory() }) { Text(tr("Temizle")) }
+                        }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            if (pairQr) PairQrDialog(app, onDismiss = { pairQr = false })
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (desktop && activeCall != null && !callOpen) ActiveCallBar(app, activeCall, onOpen = { minimizedCall = 0L })
+            if (app.desktopViewer().isNotEmpty()) DesktopShareBar(app)
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (callOpen) {
+                    CallScreen(app, activeCall!!, onMinimize = { minimizedCall = activeCall!!.since })
+                } else if (app.ready() && app.desktopPeer().isNotEmpty()) {
+                    DesktopView(app)
+                } else if (app.ready()) {
+                    if (tab == TAB_DEVICES) DeviceList(app, clipboard, onOpenSettings = { tab = TAB_SETTINGS })
+                    else if (tab == TAB_TRANSFERS) TransfersScreen(app)
+                    else if (tab == TAB_CLIPBOARD) ClipboardScreen(app, clipboard)
+                    else if (tab == TAB_SETTINGS) SettingsScreen(app)
+                    else if (tab == TAB_MESSAGES) MessagesScreen(app)
+                    else if (tab == TAB_PHONE) PhoneScreen(app)
+                    else if (tab == TAB_PHONE_FILES) PhoneFilesScreen(app)
+                    else if (tab == TAB_GALLERY) GalleryScreen(app)
+                    else if (tab == TAB_APPS) AppsScreen(app)
+                    else if (cloudIndex >= 0) CloudScreen(app, drives, cloudAccounts[cloudIndex])
+                    else EmptyState(CoolIcons.Construction, tabTitle(tab), "Bu ekran henüz KompozR'a taşınmadı.")
+                } else if (app.sharingPaused()) {
+                    Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(tr("Paylaşım duraklatıldı"))
+                        TextButton(onClick = { app.setSharingPaused(false) }) { Text(tr("Paylaşımı sürdür")) }
+                    }
+                } else if (app.startError().isNotEmpty()) {
+                    Text(trf("Başlatılamadı:\n{}", app.startError()), modifier = Modifier.align(Alignment.Center).padding(24.dp))
+                } else {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                // (a phone reading a computer's pairing code: over the screen until it reads one, or is closed)
+                if (scanQr && app.ready()) {
+                    QrScanner(
+                        onResult = { code -> if (app.openPairCode(code.text)) scanQr = false },
+                        onCancel = { scanQr = false },
+                        modifier = Modifier.fillMaxSize(),
+                        strings = if (app.englishUi()) QrScannerStrings.english() else QrScannerStrings.turkish(),
+                    )
+                }
+            }
+            }
+        }
+        }
+    }
+    }
+    // (read here, as the password's question is: set as Konrul starts, after Home's first frame)
+    // Password privacy: a copied password goes to trusted devices only after a yes.
+    if (app.passwordPending()) {
+        AlertDialog(
+            onDismissRequest = { app.answerPasswordSend(false) },
+            icon = { Icon(CoolIcons.Lock, contentDescription = null) },
+            title = { Text(tr("Panoda şifre var")) },
+            text = { Text(tr("Kopyaladığınız şifre güvenilir cihazlarınıza gönderilsin mi?")) },
+            confirmButton = { TextButton(onClick = { app.answerPasswordSend(true) }) { Text(tr("Gönder")) } },
+            dismissButton = { TextButton(onClick = { app.answerPasswordSend(false) }) { Text(tr("Gönderme")) } },
+        )
+    }
+    if (app.whatsNewPending() && app.ready()) WhatsNewDialog(app)
+    IncomingPrompt(app)
+    OutgoingPairingDialog(app)
+    IncomingCallDialog(app)
+    RemoteRequestDialog(app)
+    DesktopRequestDialog(app)
+}
+
+// What's new: once after an update (Home shows it while App::whatsNewPending), with this
+// release's lines (ui_common.hpp's whatsNewItems).
+@Kompozable
+fun WhatsNewDialog(app: App) {
+    val items = whatsNewItems()
+    if (items.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { app.dismissWhatsNew() },
+            icon = { Icon(AppIcons.Article, contentDescription = null) },
+            title = { Text(trf("Konrul {} ile gelenler", appVersion())) },
+            text = {
+                Column(modifier = Modifier.heightIn(0.dp, 460.dp).verticalScroll(rememberScrollState()),
+                       verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (item in items) {
+                        Column {
+                            Text(item.title, style = MaterialTheme.typography.titleSmall)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { app.dismissWhatsNew() }) { Text(tr("Kapat")) } },
+            dismissButton = { TextButton(onClick = { openReleaseNotes() }) { Text(tr("Tüm sürüm notları")) } },
+        )
+    }
+}

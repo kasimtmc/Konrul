@@ -1,0 +1,53 @@
+[package]
+name = "konrul"
+description = "Konrul: files, clipboard, notifications, calls and screens between your computers and phones"
+repository = "https://github.com/kasimtmc/Konrul"
+version.workspace = true
+edition.workspace = true
+license-file = "../LICENSE"
+publish = false
+
+[dependencies]
+kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features = ["material3", "icons-filled", "icons-outlined", "tray", "coil", "filekit", "material3-adaptive", "qr", "single-instance", "wallpaper-color-scheme", "audio", "preview"] }
+airlink-core = { path = "../core/airlink-core" }
+airlink-update = { path = "../core/airlink-update" }
+airlink-remote = { path = "../core/airlink-remote" }
+tokio = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+libc = "0.2"
+# A phone's screen, H.264 (as airlink-capi decodes it for the C++ app).
+openh264 = "0.9.9"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Advanced mode: the phone's own wireless debugging (model/advanced.rs).
+airlink-adb = { path = "../core/airlink-adb" }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# This computer's screen shared with a paired device, and its input played here.
+airlink-desktop = { path = "../core/airlink-desktop" }
+# Cloud drives (OneDrive, Dropbox, Google Drive), and mounted as folders (Linux).
+airlink-cloud = { path = "../core/airlink-cloud" }
+airlink-mount = { path = "../core/airlink-mount" }
+
+[build-dependencies]
+# (Windows' resources: the icon, the manifest, the version information; the crate without its platforms)
+kompoz-platform = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", default-features = false }
+
+[package.metadata.kompoz]
+name = "Konrul"
+id = "com.plyg.AirLink"
+summary = "Files, clipboard and more between your devices"
+categories = ["Network", "FileTransfer"]
+
+[target.'cfg(windows)'.dependencies]
+# (Konrul's global shortcuts: RegisterHotKey on a thread of its own)
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Pipes", "Win32_System_Threading",
+    "Win32_System_Time", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+    # (joining a phone's Wi-Fi network: the WLAN API, the adapter's gateway)
+    "Win32_NetworkManagement_WiFi", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock"] }
+# (the computer's sound while its screen is shared: WASAPI's loopback)
+windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com",
+    # (Windows' share sheet: the sparse package's share target, its files)
+    "ApplicationModel_Activation", "ApplicationModel_DataTransfer_ShareTarget", "Storage", "Foundation_Collections"] }

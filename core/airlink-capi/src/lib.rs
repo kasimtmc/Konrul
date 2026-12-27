@@ -13,8 +13,7 @@ use std::sync::{Arc, Mutex};
 
 mod cloud;
 mod desktop;
-mod game;
-mod remote;
+use airlink_remote as remote;
 mod update;
 
 use airlink_core::{DEFAULT_PORT, Node, NodeConfig, OutgoingPairing, read_saved_name};
@@ -802,7 +801,7 @@ pub extern "C" fn airlink_remote_stop_all() {
 /// its cover's main colours the most vivid first.
 #[unsafe(no_mangle)]
 pub extern "C" fn airlink_game_now() -> *mut c_char {
-    to_c(guard(serde_json::json!({ "app": 0 }), game::current).to_string())
+    to_c(guard(serde_json::json!({ "app": 0 }), airlink_remote::game::current).to_string())
 }
 
 /// `{"pointer": bool, "gamepad": ""}`: what can be made here; `gamepad` names what is missing.

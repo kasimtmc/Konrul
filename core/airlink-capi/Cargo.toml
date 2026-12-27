@@ -19,17 +19,15 @@ serde_json.workspace = true
 tracing.workspace = true
 openh264 = "0.9.9"
 # Updates from GitHub's releases (update.rs).
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "json", "stream", "system-proxy"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
-futures-util = "0.3"
-sha2 = "0.10"
+airlink-update = { path = "../airlink-update" }
+# A paired phone as this computer's touchpad, presenter or gamepad.
+airlink-remote = { path = "../airlink-remote" }
 
 # This computer's screen and input, shared with a paired phone (not on Android).
 [target.'cfg(not(target_os = "android"))'.dependencies]
 airlink-desktop = { path = "../airlink-desktop" }
 airlink-cloud = { path = "../airlink-cloud" }
 airlink-mount = { path = "../airlink-mount" }
-airlink-vinput = { path = "../airlink-vinput" }
 # The game played here, its cover's colours for the phone's gamepad (game.rs).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"

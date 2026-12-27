@@ -1,0 +1,15 @@
+# Konrul's release packaging in Rust (src/main.rs): the Windows portable zip, the zips of
+# scripts/release/windows-installer.sh and package-linux.sh, the notices of put-licenses.sh. Runs on the build machine
+# (Linux), not shipped.
+[package]
+name = "konrul-package"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+flate2 = "1"
+crc32fast = "1"
+libc = "0.2"
+serde_json.workspace = true

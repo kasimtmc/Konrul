@@ -1,0 +1,138 @@
+// Konrul's app on the desktop: its window and its tray icon; the window closes to the tray.
+
+package com.plyg.konrul
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import dev.kompozr.notifications.*
+
+@Kompozable
+fun Konrul(scope: ApplicationScope) {
+    // (a login start, `--background`: the tray icon only)
+    var open by remember { mutableStateOf(!appState().backgroundLaunch()) }
+    // Konrul started again while it runs: what that start was for (main.rs's claim hands it here).
+    SecondInstanceHandler { launch -> appState().secondLaunch(launch.args, launch.cwd) }
+    // What is pressed on one of Konrul's notifications.
+    NotificationActionHandler { event -> notificationAction(event) }
+    // The core's news, applied on the UI thread, with the window open or not (a login start's tray icon only).
+    val systemClipboard = LocalClipboard.current
+    LaunchedEffect(Unit) {
+        val app = appState()
+        app.start()
+        while (app.handleNews(withBackground { waitCore() })) {
+            // (a password marked so: clipboard managers keep it out of their history)
+            for (text in app.takeIncomingClipboard()) systemClipboard.setClipEntry(textClip(text, app.incomingClipboardSecret()))
+        }
+    }
+    // The paste shortcut's text or files: on the clipboard, then Ctrl+V where the focus is. The copy shortcut's: Ctrl+C
+    // (the file manager's selection), then the files the clipboard got.
+    // Each copy here (another app's too): sent on to the trusted devices that take the clipboard (a password after a
+    // yes). The changes are counted too, for the copy shortcut.
+    ClipboardChangedEffect {
+        val entry = systemClipboard.getClipEntryNow()
+        appState().syncClipboard(entry?.readPlainText() ?: "", entry?.clipMetadata()?.isSensitive() ?: false)
+    }
+    val pasteSerial = appState().pasteSerial()
+    LaunchedEffect(pasteSerial) {
+        if (pasteSerial > 0) {
+            val app = appState()
+            val files = app.pasteFilesNow()
+            // (on Wayland KompozR writes it through data-control where the compositor has it: no window or focus needed;
+            // elsewhere, GNOME's Mutter and Weston, only while a window of Konrul's has the keyboard)
+            systemClipboard.setClipEntry(if (files.isNotEmpty()) ClipEntry.withFiles(files) else textClip(app.pasteTextNow(), app.pasteSecretNow()))
+            app.pressPaste()
+        }
+    }
+    val copySerial = appState().copySerial()
+    LaunchedEffect(copySerial) {
+        if (copySerial > 0) {
+            val app = appState()
+            val before = systemClipboard.changeCount()
+            app.pressCopy()
+            var files = listOf<String>()
+            for (i in 0 until 40) {  // (up to 2 s for the file manager's copy)
+                delay(50)
+                if (systemClipboard.changeCount() != before) {
+                    delay(50)
+                    files = systemClipboard.getClipEntry()?.files() ?: listOf()
+                    break
+                }
+            }
+            app.copied(files)
+        }
+    }
+    KonrulTray(appState(), scope, showWindow = { open = true })
+    ShareWindow(appState())
+    PhoneScreenWindow(appState())
+    PhoneAppWindows(appState())
+    if (open) {
+        // Wide enough for the side rail and a two-pane view, tall enough for the rail's items.
+        // plyGround's desktop design: the system's title bar over a see-through glass window (desktop_frame.kr).
+        Window(
+            onCloseRequest = { open = false },
+            title = "Konrul",
+            icon = BitmapPainter(appIcon()),
+            state = rememberWindowState(size = DpSize(1180.dp, 886.dp)),
+            transparent = true,
+            // (the desktop blurred behind it: Wayland compositors' and KWin's on X11, Windows 11's backdrop)
+            backdrop = WindowBackdrop.Blur,
+            // (Ctrl+V that the focused path left: a phone's folder shown takes it)
+            onKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && !e.isAltPressed && e.key == Key.V &&
+                                appState().windowPasteKey() },
+        ) {
+            val dark = isSystemInDarkTheme()
+            // (the system's colors where it has them: KDE's accent, the wallpaper's; else Material's own)
+            val scheme = if (isDynamicColorAvailable()) { if (dark) dynamicDarkColorScheme() else dynamicLightColorScheme() }
+                         else { if (dark) darkColorScheme() else lightColorScheme() }
+            // (the glass shows through: the window's and the screens' own grounds are clear)
+            MaterialTheme(colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent)) {
+                GlassWindow(isDynamicColorAvailable(), scheme.background) {
+                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Home() }
+                }
+            }
+        }
+    }
+}
+
+// Konrul on a phone (Android): no window of its own, no tray; the core's news and the clipboard as on the desktop,
+// the home screen the activity's.
+@Kompozable
+fun KonrulOnPhone() {
+    val systemClipboard = LocalClipboard.current
+    // (taken every 50 ms on the main thread, as AirLinkService's pump does without a window: android/natives.rs)
+    LaunchedEffect(Unit) {
+        val app = appState()
+        app.start()
+        while (app.pumpNews()) {
+            for (text in app.takeIncomingClipboard()) systemClipboard.setClipEntry(textClip(text, app.incomingClipboardSecret()))
+            delay(50)
+        }
+    }
+    // (each copy here while Konrul is in front: sent on to the trusted devices that take the clipboard)
+    ClipboardChangedEffect {
+        val entry = systemClipboard.getClipEntryNow()
+        appState().syncClipboard(entry?.readPlainText() ?: "", entry?.clipMetadata()?.isSensitive() ?: false)
+    }
+    val dark = isSystemInDarkTheme()
+    val scheme = if (isDynamicColorAvailable()) { if (dark) dynamicDarkColorScheme() else dynamicLightColorScheme() }
+                 else { if (dark) darkColorScheme() else lightColorScheme() }
+    // (plyGround's ground under the screens, as Sergi's: its picture under a veil of the theme's background)
+    MaterialTheme(colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(BitmapPainter(phoneGround(dark)), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(modifier = Modifier.fillMaxSize().background(scheme.background.copy(alpha = 0.3f)))
+            CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+                // (a phone driving a computer, or showing its screen: without the tabs)
+                val app = appState()
+                if (app.ready() && app.remotePeer().isNotEmpty()) RemoteScreen(app)
+                else if (app.ready() && app.desktopPeer().isNotEmpty()) Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { DesktopView(app) }
+                else Home()
+                // (files another app shared with Konrul: which device gets them)
+                ShareDialog(appState())
+            }
+        }
+    }
+}
