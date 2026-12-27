@@ -219,10 +219,11 @@ Each of these takes `device`. Paths are the other device's own absolute paths, a
 | Method | Params | Result |
 |---|---|---|
 | `files.list` | `path` (`""` for its root), `offset` (default 0), `limit` (default: all; on Android at most 2000, a binder answer's limit) | `{path, root, entries: [{name, dir, size, mtime}], offset, total}`: `total` is how many the folder has; ask from `offset + entries.length` for more. |
+| `files.search` | `path` (the folder to search under, `""` for the root), `query`, `hidden` (default false), `offset` (default 0), `limit` (at most 2000; on Android 1000), `cancel` (true: stop it) | `{path, query, entries: [{path, name, dir, size, mtime}], offset, total, done, cut}`: entries under `path`, in its subfolders too, whose name holds `query`. Case doesn't matter, and Turkish's i, I, İ and ı are one letter. Shallow folders come first. A link to a folder is listed but not searched. Hidden entries and the inside of hidden folders are searched only with `hidden`. The search runs on the device: the first call starts it and answers what it has found so far. Ask again with the same `path`, `query` and `hidden` from `offset + entries.length` (a few times a second) until `done`. `total` is how many it has found so far; `cut`: it stopped at 5000. A search not asked about for 30 seconds stops; a device keeps at most four searches from one device. `path` in each entry is the full path on that device, as files.list's. A device whose Konrul lacks it answers `timeout`. |
 | `files.thumb` | `path` (a picture) | `{path, image}`: a small picture, base64. |
 | `files.mkdir` | `path` (the parent folder), `name` | `{changed}`: the folder that changed. |
 | `files.rename` | `path`, `name` | `{changed}` |
-| `files.delete` | `paths` | `{changed}` |
+| `files.delete` | `paths` | `{changed}`: moved to that device's trash (Android: the media store's, kept 30 days; a computer: its trash). |
 | `files.copy` / `files.move` | `paths`, `dir` (both on that device) | `{changed}` |
 | `files.get` | `paths`, `dest` (an absolute folder on this device; created if missing) | `{transfer_id}` at once. Then `transfer` events, then a `files.got` event with the final paths. |
 | `files.upload` | `paths` (on this device), `dir` (on that device) | `{transfer_id}` |
@@ -255,10 +256,11 @@ Each of these takes `device`. `kind` is `visual` (photos and videos; the default
 - `width` and `height` are the stored size, before EXIF rotation.
 - `duration` is a video's length in ms.
 
-**An `audio` item:** `{id, name, path, size, date, title, artist, album, track, duration}`
+**An `audio` item:** `{id, name, path, size, date, title, artist, album, track, duration, sample_rate, bits_per_sample, bitrate}`
 
 - Sorted by artist, album, track, then title.
 - `duration` is in ms.
+- `sample_rate` (Hz), `bits_per_sample` (lossless files only: FLAC, WAV, ALAC) and `bitrate` (bits a second) are 0 when not known.
 - Unknown values: `track` is 0; `artist` and `album` are `""`.
 
 Where the items come from:
@@ -318,7 +320,7 @@ The app there gets an `apps.message` event on every connection it has (no `subsc
 
 - If the app isn't running there, `apps.send` answers `not_running`, unless `open` is true: then Konrul starts it.
   - On a computer, Konrul starts the program where it last saw it connect (or `<app>` / `plyground-<app>` on `PATH`, or its Flatpak) and keeps the message 15 s for it. It arrives as soon as the app makes its first request.
-  - On Android, Konrul sends an explicit broadcast `com.plyg.airlink.action.APP_MESSAGE` to the package `com.plyg.<app>`, which starts its process. Only holders of `com.plyg.permission.AIRLINK_API` can send it. Declare a receiver for it in the manifest. Extras: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (the sender) and `com.plyg.airlink.extra.BODY` (the body as JSON text).
+  - On Android, Konrul starts the app's exported service that takes the action `com.plyg.airlink.action.APP_MESSAGE` behind `com.plyg.permission.AIRLINK_API`, as a foreground service (the app must call `startForeground` within a few seconds). It does so with `open` even while the app runs, since an app in the background can't start its own foreground service and Android mutes its sound without one; the message then comes only with that start, not as an event too. An app with no such service, or one Android won't start, gets an explicit broadcast with the same action instead, which starts its process. Only holders of `com.plyg.permission.AIRLINK_API` can send either. Declare the service or a receiver for it in the manifest. Extras: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (the sender) and `com.plyg.airlink.extra.BODY` (the body as JSON text).
   - On Android, an app counts as running while it keeps calling Konrul (within 45 s), for example by waiting on `events`.
 - Errors: `not_paired`, `device_offline`, `app_missing` (not installed there), `not_running`, `too_big`, `timeout`.
 - Konrul asks the user nothing for these. Asking whether to accept a device's messages is up to the receiving app.
@@ -408,7 +410,7 @@ player.play()
 
 | Version | Added |
 |---|---|
-| 6 | Other apps must give a reason for each scope in `hello` (`scopes` as an object) and may use only those; the `files.write` scope (changing files was in `files`); allowing for 30 days; turning scopes off in Settings; scripts told apart by their path; Android apps by their signer; 60 days unused; limits (`outside_limits`); short-lived `files.stream` addresses for the app that asked; `undeclared`, `purpose_required`, `unknown_scope`. plyGround's apps are unaffected. Messages between plyGround's apps: `apps.send`, `apps.has`, the `apps.message` event. |
+| 6 | Other apps must give a reason for each scope in `hello` (`scopes` as an object) and may use only those; the `files.write` scope (changing files was in `files`); allowing for 30 days; turning scopes off in Settings; scripts told apart by their path; Android apps by their signer; 60 days unused; limits (`outside_limits`); short-lived `files.stream` addresses for the app that asked; `undeclared`, `purpose_required`, `unknown_scope`. plyGround's apps are unaffected. Messages between plyGround's apps: `apps.send`, `apps.has`, the `apps.message` event. `files.search`. |
 | 5 | `media.list`, `media.thumb`, `files.read`, `files.stream`, `received`; other apps (`hello`, scopes, the `access` event) |
 | 4 | The API on Linux and Windows; another device's files (`files.*`); phones in `devices` |
 | 3 | Android only: `send`, `transfers`, `cancel`, `devices` for plyGround's apps |

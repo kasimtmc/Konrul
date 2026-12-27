@@ -111,6 +111,9 @@ const METHODS: &[(&str, &CStr, &CStr)] = &[
     ("MainActivity", c"stopPhoneNetwork", c"()V"),
     ("MainActivity", c"stopPhoneScreenForPeer", c"(Ljava/lang/String;)V"),
     ("MainActivity", c"storageRoot", c"()Ljava/lang/String;"),
+    ("MainActivity", c"plygroundAppInstalled", c"(Ljava/lang/String;)Z"),
+    ("MainActivity", c"trashFile", c"(Ljava/lang/String;)Z"),
+    ("MainActivity", c"sendAppMessage", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z"),
     ("MainActivity", c"uriReadable", c"(Ljava/lang/String;)Z"),
 ];
 

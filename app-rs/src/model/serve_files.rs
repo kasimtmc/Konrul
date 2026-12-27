@@ -218,7 +218,7 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
         kind,
         "files.list" | "files.get" | "files.delete" | "files.rename" | "files.mkdir" | "files.copy" | "files.move"
             | "files.upload" | "files.read" | "files.thumb_request" | "gallery.list" | "gallery.thumb_request"
-            | "media.list" | "media.thumb" | "files.tree"
+            | "media.list" | "media.thumb" | "files.tree" | "files.search"
     ) {
         return false;
     }
@@ -238,7 +238,10 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
         core_link::send_app_message(peer.clone(), k, v)
     };
     let failed = |path: &str, error: &str| {
-        answer(if kind == "files.list" { "files.listing" } else { "files.error" }, json!({ "path": path, "error": error }))
+        answer(match kind {
+            "files.list" => "files.listing",
+            _ => "files.error",
+        }, json!({ "path": path, "error": error }))
     };
     if !s.peers.peek().iter().any(|p| p.id == peer_id && p.paired) {
         return true;
@@ -268,6 +271,9 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
             };
             let mut entries = Vec::new();
             for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                if is_trashed(&e.file_name().to_string_lossy()) {
+                    continue; // (in the trash: not shown where it was)
+                }
                 let Ok(m) = std::fs::metadata(e.path()) else { continue };
                 entries.push(json!({
                     "name": e.file_name().to_string_lossy(),
@@ -290,17 +296,46 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
                 }
             }
         }
+        "files.search" => {
+            let Some(dir) = in_storage(&str_of(&body["path"])).filter(|d| d.is_dir()) else {
+                failed(&str_of(&body["path"]), "not_found");
+                return true;
+            };
+            let query = fold(str_of(&body["query"]).trim());
+            if query.is_empty() {
+                failed(&str_of(&body["path"]), "bad_request");
+                return true;
+            }
+            let hidden = body["hidden"].as_bool().unwrap_or(false);
+            let offset = body["offset"].as_u64().unwrap_or(0) as usize;
+            let limit = match body["limit"].as_u64().unwrap_or(0) as usize {
+                0 => SEARCH_PAGE,
+                l => l.min(SEARCH_PAGE),
+            };
+            let search = search(&peer, dir.clone(), query.clone(), hidden, body["cancel"].as_bool().unwrap_or(false));
+            let (entries, total, done, cut) = match &search {
+                Some(found) => {
+                    let f = found.found.lock().unwrap();
+                    (f.0.iter().skip(offset).take(limit).cloned().collect::<Vec<Value>>(), f.0.len(), f.1, f.2)
+                }
+                None => (Vec::new(), 0, true, false),
+            };
+            answer("files.found", json!({ "path": dir.display().to_string(), "query": str_of(&body["query"]), "entries": entries,
+                                          "offset": offset, "total": total, "done": done, "cut": cut }));
+        }
         "files.delete" => {
             let mut parent = String::new();
             for p in strings(&body["paths"]) {
                 let Some(full) = in_storage(&p).filter(|f| *f != root) else { continue };
                 parent = full.parent().map(|d| d.display().to_string()).unwrap_or_default();
-                let r = if full.is_dir() { std::fs::remove_dir_all(&full) } else { std::fs::remove_file(&full) };
-                if let Err(e) = r {
-                    failed(&p, &e.to_string());
-                    return true;
+                // (to the trash, not deleted for good: a mistake can be undone)
+                match to_trash(&full) {
+                    Ok(changed) => crate::files::media_changed(&changed),
+                    Err(e) => {
+                        failed(&p, &e);
+                        return true;
+                    }
                 }
-                crate::files::media_changed(&[full.display().to_string()]); // (gone from the media store too)
             }
             answer("files.changed", json!({ "path": parent }));
         }
@@ -541,7 +576,7 @@ fn queue_work(job: Job) {
 /// on the UI thread (its maker is the UI thread's), its frame decoder run on the worker.
 #[cfg(not(target_os = "android"))]
 fn video_thumb(peer: String, mut key: Value, full: PathBuf, size: i32) {
-    use kompoz::media_engine::engine::{make_playback_engine, EngineConfig, PlaybackEngine};
+    use kompoz::media_engine::engine::{make_playback_engine, EngineConfig};
     let decoder = make_playback_engine(&EngineConfig::default()).frame_decoder();
     queue_work(Box::new(move || {
         let uri = full.display().to_string();
@@ -612,6 +647,149 @@ fn thumb(peer: String, kind: &'static str, mut key: Value, full: PathBuf, size: 
         key["jpeg"] = small_jpeg(image).map(|j| base64_encode(&j)).unwrap_or_default().into();
         core_link::send_app_message(peer, kind, key);
     }));
+}
+
+/// files.search's most results, and the most one answer carries (asked again from `offset` for the rest).
+const SEARCH_MOST: usize = 5000;
+const SEARCH_PAGE: usize = 2000;
+
+/// A search under a folder, run on a thread of its own: what it found so far (results, done, cut at SEARCH_MOST).
+struct Search {
+    peer: String,
+    dir: PathBuf,
+    query: String,
+    hidden: bool,
+    found: std::sync::Mutex<(Vec<Value>, bool, bool)>,
+    stop: std::sync::atomic::AtomicBool,
+    /// when it was last asked about (ms): one left alone 30 seconds stops
+    asked: std::sync::atomic::AtomicI64,
+}
+
+static SEARCHES: std::sync::Mutex<Vec<std::sync::Arc<Search>>> = std::sync::Mutex::new(Vec::new());
+
+/// A name as searches compare it: lower case, Turkish's i, I, İ and ı all one.
+fn fold(name: &str) -> String {
+    name.chars().flat_map(|c| -> Vec<char> {
+        match c {
+            'İ' | 'I' | 'ı' => vec!['i'],
+            c => c.to_lowercase().collect(),
+        }
+    }).collect()
+}
+
+/// A device's search (the same one asked again, or a new one started); none when `cancel` stops it. A device keeps
+/// at most four; one not asked about for 30 seconds stops.
+fn search(peer: &str, dir: PathBuf, query: String, hidden: bool, cancel: bool) -> Option<std::sync::Arc<Search>> {
+    use std::sync::atomic::Ordering;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+    let mut all = SEARCHES.lock().unwrap();
+    all.retain(|f| {
+        let keep = now - f.asked.load(Ordering::Relaxed) < 30_000
+            && !(cancel && f.peer == peer && f.dir == dir && f.query == query && f.hidden == hidden);
+        if !keep {
+            f.stop.store(true, Ordering::Relaxed);
+        }
+        keep
+    });
+    if cancel {
+        return None;
+    }
+    if let Some(f) = all.iter().find(|f| f.peer == peer && f.dir == dir && f.query == query && f.hidden == hidden) {
+        f.asked.store(now, Ordering::Relaxed);
+        return Some(f.clone());
+    }
+    while all.iter().filter(|f| f.peer == peer).count() >= 4 {
+        let oldest = all.iter().enumerate().filter(|(_, f)| f.peer == peer).min_by_key(|(_, f)| f.asked.load(Ordering::Relaxed)).map(|(i, _)| i)?;
+        all.remove(oldest).stop.store(true, Ordering::Relaxed);
+    }
+    let found = std::sync::Arc::new(Search {
+        peer: peer.to_string(), dir, query, hidden, found: Default::default(), stop: Default::default(), asked: now.into(),
+    });
+    all.push(found.clone());
+    let run = found.clone();
+    std::thread::spawn(move || {
+        // (shallow folders first; a link to a folder listed, not gone into)
+        let mut queue = std::collections::VecDeque::from([run.dir.clone()]);
+        while let Some(d) = queue.pop_front() {
+            for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+                if run.stop.load(Ordering::Relaxed) {
+                    return;
+                }
+                let name = e.file_name().to_string_lossy().to_string();
+                if is_trashed(&name) || (name.starts_with('.') && !run.hidden) {
+                    continue;
+                }
+                let Ok(own) = std::fs::symlink_metadata(e.path()) else { continue };
+                let link = own.file_type().is_symlink();
+                let m = if link { std::fs::metadata(e.path()).unwrap_or(own) } else { own };
+                if m.is_dir() && !link {
+                    queue.push_back(e.path());
+                }
+                if fold(&name).contains(&run.query) {
+                    let mut f = run.found.lock().unwrap();
+                    f.0.push(json!({ "path": e.path().display().to_string(), "name": name, "dir": m.is_dir(),
+                                     "size": if m.is_dir() { 0 } else { m.len() }, "mtime": mtime(&m) }));
+                    if f.0.len() >= SEARCH_MOST {
+                        (f.1, f.2) = (true, true);
+                        return;
+                    }
+                }
+            }
+        }
+        run.found.lock().unwrap().1 = true;
+    });
+    Some(found)
+}
+
+/// A name Android's media store keeps in its trash (or a write not yet done): `.trashed-<expiry>-name`, `.pending-…`.
+fn is_trashed(name: &str) -> bool {
+    name.starts_with(".trashed-") || name.starts_with(".pending-")
+}
+
+/// A file or folder moved to the trash; the paths the media store should look at again. Android: each file marked
+/// trashed in the media store, which renames it `.trashed-<30 days on>-name` where it is (Files and Photos show it,
+/// restore it, and empty it when it expires; renamed so here if the store won't); a folder keeps its folders. A computer: its trash (gio, the Recycle Bin).
+fn to_trash(full: &Path) -> Result<Vec<String>, String> {
+    #[cfg(target_os = "android")]
+    {
+        fn files(at: &Path, out: &mut Vec<PathBuf>) {
+            if at.is_dir() {
+                for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
+                    files(&e.path(), out);
+                }
+            } else {
+                out.push(at.to_path_buf());
+            }
+        }
+        let expires = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) + 30 * 86_400;
+        let mut all = Vec::new();
+        files(full, &mut all);
+        let mut changed = Vec::new();
+        for f in all {
+            let name = f.file_name().unwrap_or_default().to_string_lossy().to_string();
+            if is_trashed(&name) {
+                continue;
+            }
+            // (the media store's own way first; else renamed as it would, and shown to it)
+            let path = f.display().to_string();
+            if crate::android::bridge::call_bool("MainActivity", "trashFile", &[crate::android::bridge::Arg::Str(&path)]) {
+                continue;
+            }
+            let to = f.with_file_name(format!(".trashed-{expires}-{name}"));
+            std::fs::rename(&f, &to).map_err(|e| e.to_string())?;
+            changed.push(path);
+            changed.push(to.display().to_string());
+        }
+        Ok(changed)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        if crate::files::move_to_trash(full) {
+            Ok(vec![full.display().to_string()])
+        } else {
+            Err("trash_failed".into())
+        }
+    }
 }
 
 /// The most a picture's JPEG may be: base64 about 314,000 characters, which an Android app's binder answer still
@@ -769,7 +947,8 @@ fn media_api(peer: String, kind: &str, body: &Value, req: Option<Value>) {
                 .map(|s| {
                     json!({ "id": s.id, "name": s.name, "path": s.path.display().to_string(), "size": s.size, "date": s.date,
                             "title": s.tags.title, "artist": s.tags.artist, "album": s.tags.album, "track": s.tags.track,
-                            "duration": s.tags.duration_ms })
+                            "duration": s.tags.duration_ms, "sample_rate": s.tags.sample_rate,
+                            "bits_per_sample": s.tags.bits_per_sample, "bitrate": s.tags.bitrate })
                 })
                 .collect();
             core_link::send_app_message(peer, "media.page", with_req(json!({ "offset": offset, "total": list.len(), "items": items })));
@@ -923,6 +1102,35 @@ pub(super) fn place_upload(s: &State, peer_id: &str, files: Vec<String>) -> Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn search() {
+        assert_eq!(super::fold("İstanbul IŞIK ıslak"), "istanbul işik islak");
+        let dir = std::env::temp_dir().join(format!("konrul-search-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in ["a/b/c", "a/.gizli", "Ilık"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        for f in ["a/b/c/derin-ışık.txt", "a/sığ-IŞIK.md", "a/.gizli/ışık2", "a/.ışıklı", "Ilık/x"] {
+            std::fs::write(dir.join(f), b"x").unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join("a"), dir.join("a/b/ışık-bağ")).unwrap();
+        let names = |hidden: bool| {
+            let found = super::search("p", dir.clone(), super::fold("IŞIK"), hidden, false).unwrap();
+            while !found.found.lock().unwrap().1 {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let f = found.found.lock().unwrap();
+            f.0.iter().map(|e| e["name"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        // (shallow first; the link listed, not gone into; hidden ones only when asked)
+        assert_eq!(names(false), ["sığ-IŞIK.md", "ışık-bağ", "derin-ışık.txt"]);
+        let with_hidden = names(true);
+        assert!(with_hidden.contains(&".ışıklı".to_string()) && with_hidden.contains(&"ışık2".to_string()), "{with_hidden:?}");
+        assert!(super::search("p", dir.clone(), super::fold("IŞIK"), true, true).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn base64() {
         assert_eq!(super::base64_encode(b""), "");

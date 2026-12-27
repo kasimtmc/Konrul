@@ -221,12 +221,21 @@ fn relay_in(s: &State, peer_id: &str, body: &Value) {
     if !valid_app(&app) || !valid_app(&from) {
         return answer("bad_request");
     }
+    // (when a message came, in logcat: how long a wake took to start)
+    #[cfg(target_os = "android")]
+    crate::android::bridge::log(&format!("konrul: apps.relay for {app} from {from}, open {}", body["open"].as_bool().unwrap_or(false)));
     let message = body.get("body").cloned().unwrap_or(Value::Null);
     if message.to_string().len() > MAX_BODY {
         return answer("too_big");
     }
     let line = json!({ "event": "apps.message", "device": peer_id, "app": from, "body": message }).to_string();
     let to = connections(&app);
+    // (Android: asked to open it, its service started with the message even while it runs — an app in the background
+    // can't start its own foreground service, and without one Android mutes its sound)
+    #[cfg(target_os = "android")]
+    if body["open"].as_bool().unwrap_or(false) && installed(s, &app) && open(s, &app, peer_id, &from, &message) {
+        return answer("ok");
+    }
     if !to.is_empty() {
         for c in to {
             api_server::reply(c, line.clone());

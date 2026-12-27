@@ -208,11 +208,7 @@ fun DeviceFiles(app: App) {
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    FilledTonalButton(onClick = { scope.launch { pickAndUploadToPhone(app) } }) {
-                        Icon(AppIcons.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(tr("Yükle"))
-                    }
+                    Tip(tr("Yükle")) { IconButton(onClick = { scope.launch { pickAndUploadToPhone(app) } }) { Icon(AppIcons.Upload, contentDescription = tr("Yükle")) } }
                     Tip(tr("Yeni klasör")) { IconButton(onClick = {
                         folderName = ""
                         newFolder = true
@@ -283,7 +279,7 @@ fun DeviceFiles(app: App) {
         AlertDialog(
             onDismissRequest = { confirmDelete = listOf() },
             title = { Text(if (confirmDelete.size == 1) trf("{} silinsin mi?", fileName(confirmDelete.first())) else trf("{} öğe silinsin mi?", confirmDelete.size)) },
-            text = { Text(tr("Kalıcı olarak silinir; çöp kutusuna gitmez.")) },
+            text = { Text(tr("O cihazın çöp kutusuna taşınır.")) },
             confirmButton = {
                 TextButton(onClick = {
                     app.deletePhoneFiles(confirmDelete)

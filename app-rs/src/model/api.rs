@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 pub const API_VERSION: i64 = 6;
 /// What this Konrul's API can do beyond its version (hello's and status's "features").
-const FEATURES: [&str; 1] = ["apps.relay"];
+const FEATURES: [&str; 2] = ["apps.relay", "files.search"];
 /// An app's question among the prompts (its request id has this bit).
 pub const APP_PROMPT_BIT: u64 = 1 << 62;
 
@@ -226,6 +226,9 @@ fn record(s: &State, id: &str, method: &str, params: &Value) {
     if matches!(method, "subscribe" | "unsubscribe" | "transfers" | "received") {
         return; // (nothing to see)
     }
+    if method == "files.search" && (params["offset"].as_u64().unwrap_or(0) > 0 || params["cancel"].as_bool() == Some(true)) {
+        return; // (a search's next pages: its first said it)
+    }
     load_activity(s);
     let device = if method == "send" { target(s, params["device"].as_str().unwrap_or_default()).unwrap_or_default() } else { params["device"].as_str().unwrap_or_default().to_string() };
     let path = params["path"].as_str().map(String::from)
@@ -237,7 +240,10 @@ fn record(s: &State, id: &str, method: &str, params: &Value) {
     let map: serde_json::Map<String, Value> = API.with(|a| {
         let mut a = a.borrow_mut();
         let rows = a.activity.entry(id.to_string()).or_default();
-        rows.push_front((now_ms(), method.to_string(), device, path));
+        // (a search asked again and again for its first page: once)
+        if !(method == "files.search" && rows.front().is_some_and(|r| r.1 == method && r.3 == path && now_ms() - r.0 < 60_000)) {
+            rows.push_front((now_ms(), method.to_string(), device, path));
+        }
         rows.truncate(50);
         a.activity.iter().map(|(k, v)| (k.clone(), Value::Array(v.iter().map(|r| json!([r.0, r.1, r.2, r.3])).collect()))).collect()
     });
@@ -1031,6 +1037,16 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
     let m = method.to_string();
     match method {
         "files.list" => ask("files.list", json!({ "path": str_of(&params["path"]) }), String::new(), m),
+        "files.search" => {
+            if str_of(&params["query"]).trim().is_empty() {
+                return error("bad_request");
+            }
+            // (its pages: an Android app's at most 1000 entries, under a binder answer's 1 MB)
+            let page = if connection & api_server::VIRTUAL != 0 { if limit == 0 { 1000 } else { limit.min(1000) } } else { limit };
+            ask("files.search", json!({ "path": str_of(&params["path"]), "query": str_of(&params["query"]),
+                                        "hidden": params["hidden"].as_bool().unwrap_or(false), "cancel": params["cancel"].as_bool().unwrap_or(false),
+                                        "offset": offset, "limit": page }), String::new(), m)
+        }
         "media.list" | "media.thumb" => {
             let kind = params["kind"].as_str().filter(|k| !k.is_empty()).unwrap_or("visual");
             if !matches!(kind, "visual" | "audio") {
@@ -1114,6 +1130,8 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
             }
         }
         "files.stream" => {
+            // TODO(KompozR): `quality: "preview"` — a computer's video made 720p H.264 + AAC as it plays (fragmented MP4
+            // from kompoz-media-transformer, started at the seeked position, cancelled when the player closes); in stage20.
             // (its size first: a file that isn't there is told now)
             let path = str_of(&params["path"]);
             if path.is_empty() {
@@ -1127,7 +1145,7 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
 
 /// Another device's answer: the API's when its `req` (or, for a small picture, its path) says so.
 pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool {
-    if !matches!(kind, "files.listing" | "files.thumb" | "files.changed" | "files.error" | "files.data" | "media.page" | "media.picture") {
+    if !matches!(kind, "files.listing" | "files.found" | "files.thumb" | "files.changed" | "files.error" | "files.data" | "media.page" | "media.picture") {
         return false;
     }
     let ask = API.with(|a| {
@@ -1209,6 +1227,8 @@ pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
             }
             json!({ "path": body["path"], "image": body["jpeg"] })
         }
+        "files.found" => json!({ "path": body["path"], "query": body["query"], "entries": body["entries"], "offset": body["offset"],
+                                 "total": body["total"], "done": body["done"], "cut": body["cut"] }),
         _ => json!({ "changed": body["path"] }),
     };
     reply(json!({ "id": q.id, "result": value }));
@@ -1352,6 +1372,7 @@ fn method_text(method: &str) -> String {
         "send" => "Dosya gönderdi",
         "cancel" => "Bir aktarımı durdurdu",
         "files.list" => "Bir klasöre baktı",
+        "files.search" => "Dosya aradı",
         "files.thumb" | "media.thumb" => "Bir resmin küçüğünü aldı",
         "files.get" => "Dosya aldı",
         "files.read" => "Bir dosyayı okudu",

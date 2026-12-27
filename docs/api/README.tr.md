@@ -220,10 +220,11 @@ Bunların hepsi `device` alır. Yollar, `files.list`'in verdiği gibi, o cihazı
 | Yöntem | Parametreler | Sonuç |
 |---|---|---|
 | `files.list` | `path` (kökü için `""`), `offset` (varsayılan 0), `limit` (varsayılan: hepsi; Android'de bir binder yanıtının sınırı yüzünden en çok 2000) | `{path, root, entries: [{name, dir, size, mtime}], offset, total}`: `total` klasördeki öğe sayısıdır; devamı için `offset + entries.length`'ten isteyin. |
+| `files.search` | `path` (altında aranacak klasör, kök için `""`), `query`, `hidden` (varsayılan false), `offset` (varsayılan 0), `limit` (en çok 2000; Android'de 1000), `cancel` (true: durdurur) | `{path, query, entries: [{path, name, dir, size, mtime}], offset, total, done, cut}`: `path`'in altında, alt klasörler dahil, adında `query` geçen öğeler. Büyük-küçük harf fark etmez; Türkçe i, I, İ ve ı aynı harf sayılır. Önce sığ klasörler gelir. Bir klasöre giden bağlantı listelenir ama içinde aranmaz. Gizli öğeler ve gizli klasörlerin içi yalnız `hidden` ile aranır. Arama cihazda çalışır: ilk çağrı başlatır ve o ana kadar bulunanları döner. Aynı `path`, `query` ve `hidden` ile `offset + entries.length`'ten (saniyede birkaç kez) `done` gelene kadar yeniden isteyin. `total` o ana kadar bulunan sayıdır; `cut`: 5000'de durdu. 30 saniye sorulmayan arama durur; bir cihaz başka bir cihazdan en çok dört arama tutar. Her öğenin `path`'i o cihazdaki tam yoldur, files.list'teki gibi. Konrul'unda bu olmayan bir cihaz `timeout` döner. |
 | `files.thumb` | `path` (bir resim) | `{path, image}`: küçük bir resim, base64. |
 | `files.mkdir` | `path` (üst klasör), `name` | `{changed}`: değişen klasör. |
 | `files.rename` | `path`, `name` | `{changed}` |
-| `files.delete` | `paths` | `{changed}` |
+| `files.delete` | `paths` | `{changed}`: o cihazın çöp kutusuna taşınır (Android: medya deposununki, 30 gün tutulur; bilgisayar: kendi çöp kutusu). |
 | `files.copy` / `files.move` | `paths`, `dir` (ikisi de o cihazda) | `{changed}` |
 | `files.get` | `paths`, `dest` (bu cihazda mutlak bir klasör; yoksa oluşturulur) | Hemen `{transfer_id}`. Ardından `transfer` olayları, sonra son yollarla bir `files.got` olayı. |
 | `files.upload` | `paths` (bu cihazda), `dir` (o cihazda) | `{transfer_id}` |
@@ -256,10 +257,11 @@ Bunların hepsi `device` alır. `kind`, `visual` (fotoğraflar ve videolar; vars
 - `width` ve `height`, EXIF döndürmesinden önceki saklanan boyutlardır.
 - `duration`, bir videonun ms cinsinden süresidir.
 
-**Bir `audio` öğesi:** `{id, name, path, size, date, title, artist, album, track, duration}`
+**Bir `audio` öğesi:** `{id, name, path, size, date, title, artist, album, track, duration, sample_rate, bits_per_sample, bitrate}`
 
 - Sanatçıya, albüme, parça numarasına, sonra başlığa göre sıralanır.
 - `duration` ms cinsindendir.
+- `sample_rate` (Hz), `bits_per_sample` (yalnız kayıpsız dosyalar: FLAC, WAV, ALAC) ve `bitrate` (saniyede bit) bilinmiyorsa 0'dır.
 - Bilinmeyen değerler: `track` 0; `artist` ve `album` `""` olur.
 
 Öğeler nereden gelir:
@@ -319,7 +321,7 @@ Oradaki uygulama, açık her bağlantısında bir `apps.message` olayı alır (`
 
 - Uygulama orada çalışmıyorsa `apps.send` `not_running` yanıtını verir; `open` true ise Konrul onu başlatır.
   - Bilgisayarda Konrul programı en son bağlandığı yerden başlatır (yoksa `PATH`'teki `<app>` / `plyground-<app>`, ya da Flatpak'ı) ve mesajı onun için 15 saniye tutar. Uygulama ilk isteğini yapar yapmaz mesaj gelir.
-  - Android'de Konrul `com.plyg.<app>` paketine `com.plyg.airlink.action.APP_MESSAGE` adlı açık bir yayın gönderir; bu yayın uygulamanın sürecini başlatır. Yalnızca `com.plyg.permission.AIRLINK_API` iznine sahip olanlar gönderebilir. Manifest'te bunun için bir alıcı tanımlayın. Ekler: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (gönderen) ve `com.plyg.airlink.extra.BODY` (JSON metni olarak gövde).
+  - Android'de Konrul, uygulamanın `com.plyg.permission.AIRLINK_API` arkasında `com.plyg.airlink.action.APP_MESSAGE` eylemini alan dışa açık hizmetini ön plan hizmeti olarak başlatır (uygulama birkaç saniye içinde `startForeground` çağırmalıdır). `open` ile bunu uygulama çalışırken de yapar: arka plandaki bir uygulama kendi ön plan hizmetini başlatamaz ve Android onsuz sesini kısar; mesaj o zaman yalnız bu başlatmayla gelir, ayrıca olay olarak gelmez. Böyle bir hizmeti olmayan ya da Android'in başlatmadığı uygulamaya aynı eylemle açık bir yayın gider; bu yayın uygulamanın sürecini başlatır. İkisini de yalnızca `com.plyg.permission.AIRLINK_API` iznine sahip olanlar gönderebilir. Manifest'te hizmeti ya da bir alıcıyı tanımlayın. Ekler: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (gönderen) ve `com.plyg.airlink.extra.BODY` (JSON metni olarak gövde).
   - Android'de bir uygulama Konrul'u çağırmayı sürdürdükçe (45 saniye içinde) çalışıyor sayılır; örneğin `events`'te bekleyerek.
 - Hatalar: `not_paired`, `device_offline`, `app_missing` (orada yüklü değil), `not_running`, `too_big`, `timeout`.
 - Konrul bunlar için kullanıcıya bir şey sormaz. Bir cihazın mesajlarını kabul edip etmemeyi sormak alan uygulamanın işidir.
@@ -409,7 +411,7 @@ player.play()
 
 | Sürüm | Eklenenler |
 |---|---|
-| 6 | Diğer uygulamalar `hello`'da her kapsam için gerekçe vermek zorunda (`scopes` bir nesne) ve yalnızca onları kullanabilir; `files.write` kapsamı (dosya değiştirmek `files` içindeydi); 30 gün izin; Ayarlar'da kapsamları kapatmak; betiklerin yollarından, Android uygulamalarının imzalarından tanınması; 60 gün kullanılmayınca düşen izinler; sınırlar (`outside_limits`); isteyen uygulamaya özel, kısa ömürlü `files.stream` adresleri; `undeclared`, `purpose_required`, `unknown_scope`. plyGround'un uygulamaları etkilenmez. plyGround uygulamaları arasında mesajlar: `apps.send`, `apps.has`, `apps.message` olayı. |
+| 6 | Diğer uygulamalar `hello`'da her kapsam için gerekçe vermek zorunda (`scopes` bir nesne) ve yalnızca onları kullanabilir; `files.write` kapsamı (dosya değiştirmek `files` içindeydi); 30 gün izin; Ayarlar'da kapsamları kapatmak; betiklerin yollarından, Android uygulamalarının imzalarından tanınması; 60 gün kullanılmayınca düşen izinler; sınırlar (`outside_limits`); isteyen uygulamaya özel, kısa ömürlü `files.stream` adresleri; `undeclared`, `purpose_required`, `unknown_scope`. plyGround'un uygulamaları etkilenmez. plyGround uygulamaları arasında mesajlar: `apps.send`, `apps.has`, `apps.message` olayı. `files.search`. |
 | 5 | `media.list`, `media.thumb`, `files.read`, `files.stream`, `received`; diğer uygulamalar (`hello`, kapsamlar, `access` olayı) |
 | 4 | Linux ve Windows'ta API; başka bir cihazın dosyaları (`files.*`); `devices`'ta telefonlar |
 | 3 | Yalnızca Android: plyGround'un uygulamaları için `send`, `transfers`, `cancel`, `devices` |

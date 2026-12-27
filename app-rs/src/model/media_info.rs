@@ -13,6 +13,12 @@ pub struct AudioTags {
     pub album: String,
     pub track: i64,
     pub duration_ms: i64,
+    /// Hz; 0 when not known
+    pub sample_rate: i64,
+    /// a lossless file's (FLAC, WAV, ALAC); 0 otherwise
+    pub bits_per_sample: i64,
+    /// bits a second (a lossy file's own, else its size over its length); 0 when not known
+    pub bitrate: i64,
 }
 
 fn read_at(f: &mut File, at: i64, n: usize) -> Vec<u8> {
@@ -162,8 +168,8 @@ fn read_id3v2(d: &[u8], out: &mut AudioTags, mut cover: Option<&mut Vec<u8>>) ->
     total
 }
 
-/// MPEG audio's length, from the first frame after the tag (Xing/Info/VBRI, else its bitrate).
-fn mp3_duration(f: &mut File, start: i64, file_size: i64) -> i64 {
+/// MPEG audio's length, from the first frame after the tag (Xing/Info/VBRI, else its bitrate), and its sample rate.
+fn mp3_duration(f: &mut File, start: i64, file_size: i64) -> (i64, i64) {
     const RATES1: [[i64; 15]; 3] = [
         [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
         [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
@@ -197,15 +203,15 @@ fn mp3_duration(f: &mut File, start: i64, file_size: i64) -> i64 {
         let side = if mpeg1 { if mono { 17 } else { 32 } } else if mono { 9 } else { 17 };
         let x = i + 4 + side;
         if x + 12 <= d.len() && (&d[x..x + 4] == b"Xing" || &d[x..x + 4] == b"Info") && be32(&d[x + 4..]) & 1 != 0 {
-            return be32(&d[x + 8..]) as i64 * samples * 1000 / freq;
+            return (be32(&d[x + 8..]) as i64 * samples * 1000 / freq, freq);
         }
         let v = i + 4 + 32;
         if v + 18 <= d.len() && &d[v..v + 4] == b"VBRI" {
-            return be32(&d[v + 14..]) as i64 * samples * 1000 / freq;
+            return (be32(&d[v + 14..]) as i64 * samples * 1000 / freq, freq);
         }
-        return if kbps > 0 { (file_size - start - i as i64) * 8 / kbps } else { 0 };
+        return (if kbps > 0 { (file_size - start - i as i64) * 8 / kbps } else { 0 }, freq);
     }
-    0
+    (0, 0)
 }
 
 fn read_mp3(f: &mut File, file_size: i64, out: &mut AudioTags, cover: Option<&mut Vec<u8>>) -> bool {
@@ -230,8 +236,13 @@ fn read_mp3(f: &mut File, file_size: i64, out: &mut AudioTags, cover: Option<&mu
             }
         }
     }
+    let (duration, rate) = mp3_duration(f, tag_size as i64, file_size);
     if out.duration_ms == 0 {
-        out.duration_ms = mp3_duration(f, tag_size as i64, file_size);
+        out.duration_ms = duration;
+    }
+    out.sample_rate = rate;
+    if duration > 0 {
+        out.bitrate = (file_size - tag_size as i64) * 8 * 1000 / duration; // (a VBR file's average too)
     }
     true
 }
@@ -288,6 +299,8 @@ fn read_flac(f: &mut File, out: &mut AudioTags, mut cover: Option<&mut Vec<u8>>)
                 if rate > 0 {
                     out.duration_ms = (samples * 1000 / rate) as i64;
                 }
+                out.sample_rate = rate as i64;
+                out.bits_per_sample = (((s[12] & 1) << 4 | s[13] >> 4) + 1) as i64;
             }
         } else if kind == 4 && len < (4 << 20) {
             vorbis_comments(&read_at(f, pos, len), out);
@@ -347,10 +360,16 @@ fn read_ogg(f: &mut File, file_size: i64, out: &mut AudioTags) -> bool {
     let (mut rate, mut skip) = (0i64, 0i64);
     if let Some(at) = find(&data, b"\x01vorbis").filter(|at| at + 16 <= data.len()) {
         rate = le32(&data[at + 12..]) as i64;
+        out.sample_rate = rate;
+        if at + 24 <= data.len() {
+            out.bitrate = (le32(&data[at + 20..]) as i32).max(0) as i64; // (its nominal one)
+        }
     }
     if let Some(at) = find(&data, b"OpusHead").filter(|at| at + 12 <= data.len()) {
         rate = 48000;
         skip = le16(&data[at + 10..]) as i64;
+        let input = if at + 16 <= data.len() { le32(&data[at + 12..]) as i64 } else { 0 };
+        out.sample_rate = if input > 0 { input } else { 48000 }; // (the rate it was made from)
     }
     if let Some(at) = find(&data, b"\x03vorbis") {
         vorbis_comments(&data[at + 7..], out);
@@ -397,7 +416,20 @@ fn mp4_atoms(p: &[u8], out: &mut AudioTags, cover: &mut Option<&mut Vec<u8>>, de
         let body = &p[pos + head..pos + size];
         let len = body.len();
         match kind {
-            b"moov" | b"udta" | b"ilst" => mp4_atoms(body, out, cover, depth + 1),
+            b"moov" | b"udta" | b"ilst" | b"trak" | b"mdia" | b"minf" | b"stbl" => mp4_atoms(body, out, cover, depth + 1),
+            // (the sound's first entry: its rate; ALAC's own box: its bits and a rate past 16 bits)
+            b"stsd" if len >= 8 + 36 && out.sample_rate == 0 => {
+                let entry = &body[8..];
+                let fmt = &entry[4..8];
+                if fmt == b"mp4a" || fmt == b"alac" || fmt == b"fLaC" || fmt == b"Opus" {
+                    out.sample_rate = (be32(&entry[32..]) >> 16) as i64;
+                    if fmt == b"alac" && entry.len() >= 36 + 8 + 28 && &entry[40..44] == b"alac" {
+                        let a = &entry[44..];
+                        out.bits_per_sample = a[9] as i64;
+                        out.sample_rate = be32(&a[24..]) as i64;
+                    }
+                }
+            }
             b"meta" if len > 4 => mp4_atoms(&body[4..], out, cover, depth + 1),
             b"mvhd" if len >= 20 => {
                 if body[0] == 1 && len >= 32 {
@@ -499,8 +531,11 @@ pub fn read_audio(path: &Path, mut cover: Option<&mut Vec<u8>>) -> Option<AudioT
         let (mut byte_rate, mut i) = (0i64, 0);
         while i + 8 <= d.len() {
             let len = le32(&d[i + 4..]) as usize;
-            if &d[i..i + 4] == b"fmt " && i + 20 <= d.len() {
+            if &d[i..i + 4] == b"fmt " && i + 24 <= d.len() {
+                out.sample_rate = le32(&d[i + 12..]) as i64;
                 byte_rate = le32(&d[i + 16..]) as i64;
+                out.bits_per_sample = le16(&d[i + 22..]) as i64;
+                out.bitrate = byte_rate * 8;
             }
             if &d[i..i + 4] == b"data" {
                 if byte_rate > 0 {
@@ -516,6 +551,9 @@ pub fn read_audio(path: &Path, mut cover: Option<&mut Vec<u8>>) -> Option<AudioT
     };
     for s in [&mut out.title, &mut out.artist, &mut out.album] {
         *s = trimmed(s);
+    }
+    if out.bitrate == 0 && out.duration_ms > 0 {
+        out.bitrate = size * 8 * 1000 / out.duration_ms;
     }
     ok.then_some(out)
 }
@@ -613,6 +651,20 @@ mod tests {
         let tags = read_audio(&song, None).unwrap();
         assert_eq!((tags.title.as_str(), tags.artist.as_str(), tags.track), ("Şarkı", "Sanatci", 7));
         assert!((900..=1100).contains(&tags.duration_ms), "{}", tags.duration_ms);
+        assert_eq!((tags.sample_rate, tags.bits_per_sample), (44100, 0));
+        assert!((120_000..=140_000).contains(&tags.bitrate), "{}", tags.bitrate);
+        // A WAV: 48 kHz, 24-bit stereo, one second.
+        let mut wav = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0".to_vec();
+        wav.extend_from_slice(&48000u32.to_le_bytes());
+        wav.extend_from_slice(&(48000u32 * 6).to_le_bytes());
+        wav.extend_from_slice(&[6, 0, 24, 0]);
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(48000u32 * 6).to_le_bytes());
+        wav.resize(wav.len() + 48000 * 6, 0);
+        let w = dir.join("w.wav");
+        std::fs::write(&w, &wav).unwrap();
+        let tags = read_audio(&w, None).unwrap();
+        assert_eq!((tags.sample_rate, tags.bits_per_sample, tags.bitrate, tags.duration_ms), (48000, 24, 48000 * 6 * 8, 1000));
         let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
         png.extend_from_slice(&640u32.to_be_bytes());
         png.extend_from_slice(&480u32.to_be_bytes());

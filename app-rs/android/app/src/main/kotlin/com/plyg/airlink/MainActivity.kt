@@ -145,6 +145,29 @@ class MainActivity : KompozActivity() {
         /** Files or folders that came, changed or went in the shared storage (AirLink wrote them: a
          *  transfer, a files.get, another device's paste, rename or delete): the media store learns
          *  of them, so that the gallery, file and music apps see them; gone ones leave it. */
+        /** A file put in the media store's trash (Files and Photos show it, restore it, empty it in 30 days): its row
+         *  marked trashed, and the media store renames the file itself. False if it couldn't (not in the store
+         *  even after a scan, or refused): the core renames it as the store would. */
+        @JvmStatic fun trashFile(path: String): Boolean {
+            val context = AirLinkService.appContext ?: return false
+            if (Build.VERSION.SDK_INT < 30) return false
+            val files = android.provider.MediaStore.Files.getContentUri("external")
+            fun id(): Long? = try {
+                context.contentResolver.query(files, arrayOf(android.provider.MediaStore.MediaColumns._ID),
+                    "${android.provider.MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null)?.use { if (it.moveToFirst()) it.getLong(0) else null }
+            } catch (_: Exception) { null }
+            var row = id()
+            if (row == null) {
+                val latch = java.util.concurrent.CountDownLatch(1)
+                MediaScannerConnection.scanFile(context, arrayOf(path), null) { _, _ -> latch.countDown() }
+                latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+                row = id() ?: return false
+            }
+            return try {
+                val values = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_TRASHED, 1) }
+                context.contentResolver.update(android.content.ContentUris.withAppendedId(files, row), values, null, null) > 0 && !File(path).exists()
+            } catch (_: Exception) { false }
+        }
         @JvmStatic fun mediaChanged(paths: Array<String>) {
             val context = AirLinkService.appContext ?: return
             Thread {
