@@ -99,7 +99,7 @@ plyGround app (Sergi, Raf, Tını) on screen answers with what to send, whether 
 
 - **Request:** `{"id": <any JSON value>, "method": "<name>", "params": {…}}`. `params` may be left out.
 - **Answer:** `{"id": <the same>, "result": …}` or `{"id": <the same>, "error": {"code": "<code>"}}`. Answers can come in any order; match them by `id`.
-- **Event:** `{"event": "<name>", …}`, with no `id`. Desktop connections get events after `subscribe`; `access` and `files.got` events always come.
+- **Event:** `{"event": "<name>", …}`, with no `id`. Desktop connections get events after `subscribe`; `access`, `files.got` and `files.copied` events always come.
 
 ## Access
 
@@ -209,7 +209,8 @@ On Android, read it from `events`.
 | `files_done`, `files_total`, `bytes_done`, `bytes_total` | Progress. |
 | `state` | `queued`, `running`, `done`, `failed` or `cancelled`. A send waiting for the other device's user to accept stays `queued`. |
 | `error` | A text when the transfer failed or was cancelled, else `""`. |
-| `direction` | `outgoing` or `incoming`. |
+| `direction` | `outgoing` or `incoming`; `relay` for a copy between two other devices (`files.copy` / `files.move` with `to`). |
+| `from_device_id`, `move` | A `relay` row's: the device the files are on (`device_id` is the one they go to), and whether it is a move. |
 | `origin` | `api` for transfers an app started, else `airlink`. |
 
 ### Another device's files (scopes `files` and `files.write`)
@@ -225,10 +226,11 @@ Each of these takes `device`. Paths are the other device's own absolute paths, a
 | `files.rename` | `path`, `name` | `{changed}` |
 | `files.delete` | `paths` | `{changed}`: moved to that device's trash (Android: the media store's, kept 30 days; a computer: its trash). |
 | `files.copy` / `files.move` | `paths`, `dir` (both on that device) | `{changed}` |
+| `files.copy` / `files.move` with `to` | `paths` (on `device`), `to` (another paired device's id), `dir` (on `to`) | `{transfer_id}` at once. See "Between two other devices". |
 | `files.get` | `paths`, `dest` (an absolute folder on this device; created if missing) | `{transfer_id}` at once. Then `transfer` events, then a `files.got` event with the final paths. |
 | `files.upload` | `paths` (on this device), `dir` (on that device) | `{transfer_id}` |
 | `files.read` | `path`, `offset` (default 0), `length` (default and at most 524288; on Android 262144, a binder answer's limit) | `{path, offset, size, data}`. `data` is base64 and shorter at the file's end; `size` is the whole file's size. |
-| `files.stream` | `path` | `{url, size}`: see "Playing without downloading". |
+| `files.stream` | `path`, optional `quality` (`"original"`, the default, or `"preview"`) | `{url, size, quality}`; a preview's also `seekable: false`. See "Playing without downloading". |
 
 What can be reached:
 - A computer answers only while its **Settings → Share my files with paired devices** is on (else `not_shared`). Then its home folder can be browsed.
@@ -238,6 +240,14 @@ Notes on `files.get`:
 - A name that is taken in `dest` gets " (2)", " (3)" and so on.
 - The `files.got` event is `{transfer_id, device_id, paths}`.
 - On Android, Konrul needs All-files access to write outside its own folder. Without it, the files stay in Konrul's download folder, and `paths` says where they are.
+
+Between two other devices (`files.copy` / `files.move` with `to`): `device` sends the files straight to `to`; they don't pass through this device.
+- The answer is `{transfer_id}` at once. Then `transfer` events (`direction: "relay"`): `queued` until `to` says it takes them, then `running` with bytes (at most twice a second), then `done` or `failed`. A move deletes the files on `device` once they are all on `to`.
+- Then a `files.copied` event, `{transfer_id, device_id, from_device_id, paths}`: where the items are on `to` (a taken name gets " (2)", " (3)" and so on). It can come just before or after the `done` row.
+- Both devices must be paired with this one and online (`not_paired`, `device_offline`). `to` must share its files as for the other methods; a refusal fails the row with its code (`not_shared`, `no_permission`, `not_found` for `dir`).
+- `device` and `to` must be paired with each other too: otherwise the row fails with `not_paired`. The row fails with `timeout` if `device`'s Konrul says nothing in 20 s (too old for it), if `to` doesn't answer in 15 s, or if a running copy goes quiet for a minute.
+- `to`'s user sees them arrive as usual.
+- `features` has `files.relay` where it can be asked. Both other devices need a Konrul with it.
 
 ### Photos, videos and music (scope `files`)
 
@@ -291,6 +301,13 @@ Things to know:
 - An address unused 5 minutes after it was given, or 30 minutes after its last request, is gone: ask again.
 - On Linux and Windows only your app can use it (on Linux, programs your app started too, such as a player you run). Konrul looks up the connection's process; another program gets `403`. Android can't look this up: there the address's secrecy and short life protect it.
 - The address works while Konrul runs. Ask again after Konrul restarts.
+
+A lighter copy of a computer's video (`quality: "preview"`): for a phone on a slow network, or a video its player can't play.
+- The computer makes it as it plays: 720p (its shorter side; a smaller video keeps its size), H.264 and AAC, as a fragmented MP4 (`ftyp` and `moov`, then a `moof` and `mdat` each second, each starting on a key frame). HDR is made SDR.
+- Its `size` is 0: the length isn't known. Konrul answers `GET` and `HEAD` with no `Content-Length` and `Accept-Ranges: none`, and ends the answer when the video ends. A player plays it as it arrives (ExoPlayer/Media3 and KompozR's player do), with no duration and no seeking.
+- To seek, open the same `url` with `?start_ms=<ms>`. The new answer starts at that time or a little before it (a key frame before it, on some computers); your player's position starts at 0 there, so add the start yourself.
+- Each request is its own copy on the computer; it stops when the player closes the connection, or when nothing reads it for a minute. A device makes at most 3 at once (the oldest stops).
+- Only a computer's videos (by their name's extension): `not_a_video` for another file, `unsupported` for a phone's. A computer that can't make one (no H.264 or AAC encoder), or whose Konrul is too old, answers the `GET` with `502`. `features` has `files.stream.preview` where the Konrul you talk to can ask for one.
 - On Android, your app must allow plain HTTP to 127.0.0.1. In `res/xml/network_security_config.xml`:
 
   ```xml
@@ -333,6 +350,7 @@ The app there gets an `apps.message` event on every connection it has (no `subsc
 | `devices` | `devices`: as `devices` returns | after `subscribe`, when the paired devices change |
 | `received` | `transfer_id`, `device_id`, `paths`, `at` | after `subscribe`, when files arrive (not those of `files.get`) |
 | `files.got` | `transfer_id`, `device_id`, `paths` | always, when a `files.get` finishes |
+| `files.copied` | `transfer_id`, `device_id`, `from_device_id`, `paths` | always, when a copy between two other devices has placed its items |
 | `access` | `granted`, `denied` | always, when the user answers for your app |
 
 ## Error codes
@@ -358,6 +376,7 @@ The app there gets an `apps.message` event on every connection it has (no `subsc
 | `timeout` | The other device didn't answer within 20 s: it went away, or its Konrul is too old for the method. On Android it can also mean the call's own 25 s ran out. |
 | `no_thumb` | That item has no picture. |
 | `is_a_folder` | `files.read` / `files.stream` on a folder. |
+| `not_a_video`, `unsupported` | `files.stream` with `quality: "preview"` for a file that isn't a video, or on a phone. |
 | `not_found`, `not_shared`, `no_permission`, `exists`, `bad_name`, `into_itself` | The other device's own answer. |
 
 ## More examples
@@ -406,11 +425,11 @@ player.play()
 
 ## Versions
 
-`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
+`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`files.copy` / `files.move` with `to`). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
 
 | Version | Added |
 |---|---|
-| 6 | Other apps must give a reason for each scope in `hello` (`scopes` as an object) and may use only those; the `files.write` scope (changing files was in `files`); allowing for 30 days; turning scopes off in Settings; scripts told apart by their path; Android apps by their signer; 60 days unused; limits (`outside_limits`); short-lived `files.stream` addresses for the app that asked; `undeclared`, `purpose_required`, `unknown_scope`. plyGround's apps are unaffected. Messages between plyGround's apps: `apps.send`, `apps.has`, the `apps.message` event. `files.search`. |
+| 6 | Other apps must give a reason for each scope in `hello` (`scopes` as an object) and may use only those; the `files.write` scope (changing files was in `files`); allowing for 30 days; turning scopes off in Settings; scripts told apart by their path; Android apps by their signer; 60 days unused; limits (`outside_limits`); short-lived `files.stream` addresses for the app that asked; `undeclared`, `purpose_required`, `unknown_scope`. plyGround's apps are unaffected. Messages between plyGround's apps: `apps.send`, `apps.has`, the `apps.message` event. `files.search`. `files.stream`'s `quality: "preview"`. `files.copy` / `files.move` with `to`, the `files.copied` event. |
 | 5 | `media.list`, `media.thumb`, `files.read`, `files.stream`, `received`; other apps (`hello`, scopes, the `access` event) |
 | 4 | The API on Linux and Windows; another device's files (`files.*`); phones in `devices` |
 | 3 | Android only: `send`, `transfers`, `cancel`, `devices` for plyGround's apps |

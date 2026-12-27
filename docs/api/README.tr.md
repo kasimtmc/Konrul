@@ -100,7 +100,7 @@ açık da olsa kapalı da olsa böyledir:
 
 - **İstek:** `{"id": <herhangi bir JSON değeri>, "method": "<ad>", "params": {…}}`. `params` yazılmayabilir.
 - **Yanıt:** `{"id": <aynısı>, "result": …}` ya da `{"id": <aynısı>, "error": {"code": "<kod>"}}`. Yanıtlar herhangi bir sırayla gelebilir; `id` ile eşleştirin.
-- **Olay:** `{"event": "<ad>", …}`, `id` taşımaz. Masaüstü bağlantılarına olaylar `subscribe`'dan sonra gelir; `access` ve `files.got` her zaman gelir.
+- **Olay:** `{"event": "<ad>", …}`, `id` taşımaz. Masaüstü bağlantılarına olaylar `subscribe`'dan sonra gelir; `access`, `files.got` ve `files.copied` her zaman gelir.
 
 ## Erişim
 
@@ -210,7 +210,8 @@ Android'de bu olayı `events` ile okuyun.
 | `files_done`, `files_total`, `bytes_done`, `bytes_total` | İlerleme. |
 | `state` | `queued`, `running`, `done`, `failed` ya da `cancelled`. Karşı cihazın kullanıcısının kabulünü bekleyen bir gönderim `queued` kalır. |
 | `error` | Aktarım başarısız olduysa ya da iptal edildiyse bir metin, değilse `""`. |
-| `direction` | `outgoing` ya da `incoming`. |
+| `direction` | `outgoing` ya da `incoming`; iki başka cihaz arasındaki kopya için `relay` (`to` ile `files.copy` / `files.move`). |
+| `from_device_id`, `move` | Bir `relay` satırının: dosyaların bulunduğu cihaz (`device_id` gittikleri cihazdır) ve taşıma olup olmadığı. |
 | `origin` | Bir uygulamanın başlattığı aktarımlar için `api`, diğerleri için `airlink`. |
 
 ### Başka bir cihazın dosyaları (kapsamlar `files` ve `files.write`)
@@ -226,10 +227,11 @@ Bunların hepsi `device` alır. Yollar, `files.list`'in verdiği gibi, o cihazı
 | `files.rename` | `path`, `name` | `{changed}` |
 | `files.delete` | `paths` | `{changed}`: o cihazın çöp kutusuna taşınır (Android: medya deposununki, 30 gün tutulur; bilgisayar: kendi çöp kutusu). |
 | `files.copy` / `files.move` | `paths`, `dir` (ikisi de o cihazda) | `{changed}` |
+| `to` ile `files.copy` / `files.move` | `paths` (`device`'ta), `to` (eşleşmiş başka bir cihazın kimliği), `dir` (`to`'da) | Hemen `{transfer_id}`. "İki başka cihaz arasında" bölümüne bakın. |
 | `files.get` | `paths`, `dest` (bu cihazda mutlak bir klasör; yoksa oluşturulur) | Hemen `{transfer_id}`. Ardından `transfer` olayları, sonra son yollarla bir `files.got` olayı. |
 | `files.upload` | `paths` (bu cihazda), `dir` (o cihazda) | `{transfer_id}` |
 | `files.read` | `path`, `offset` (varsayılan 0), `length` (varsayılan ve en çok 524288; Android'de bir binder yanıtının sınırı yüzünden 262144) | `{path, offset, size, data}`. `data` base64'tür ve dosyanın sonunda daha kısa olur; `size` dosyanın tamamının boyutudur. |
-| `files.stream` | `path` | `{url, size}`: "İndirmeden çalmak" bölümüne bakın. |
+| `files.stream` | `path`, isteğe bağlı `quality` (`"original"`, varsayılan, ya da `"preview"`) | `{url, size, quality}`; önizlemede ayrıca `seekable: false`. "İndirmeden çalmak" bölümüne bakın. |
 
 Nelere erişilebilir:
 - Bir bilgisayar yalnızca **Ayarlar → Dosyalarımı eşleşmiş cihazlarla paylaş** açıkken yanıt verir (değilse `not_shared`). O zaman ev klasörü gezilebilir.
@@ -238,6 +240,14 @@ Nelere erişilebilir:
 `files.get` üzerine notlar:
 - `dest`'te adı alınmış bir dosya " (2)", " (3)" diye adlandırılır.
 - `files.got` olayı `{transfer_id, device_id, paths}` biçimindedir.
+
+İki başka cihaz arasında (`to` ile `files.copy` / `files.move`): `device` dosyaları doğrudan `to`'ya gönderir; bu cihazdan geçmezler.
+- Yanıt hemen `{transfer_id}`'dir. Ardından `transfer` olayları gelir (`direction: "relay"`): `to` kabul edene kadar `queued`, sonra baytlarla `running` (saniyede en çok iki kez), sonra `done` ya da `failed`. Taşımada dosyalar hepsi `to`'ya varınca `device`'tan silinir.
+- Ardından bir `files.copied` olayı gelir, `{transfer_id, device_id, from_device_id, paths}`: öğelerin `to`'daki yerleri (dolu bir ad " (2)", " (3)" … alır). `done` satırından hemen önce ya da sonra gelebilir.
+- İki cihaz da bu cihazla eşleşmiş ve çevrimiçi olmalı (`not_paired`, `device_offline`). `to` dosyalarını diğer yöntemlerdeki gibi paylaşmalı; reddederse satır o kodla başarısız olur (`not_shared`, `no_permission`, `dir` için `not_found`).
+- `device` ile `to` birbiriyle de eşleşmiş olmalı; değilse satır `not_paired` ile başarısız olur. `device`'ın Konrul'u 20 sn bir şey demezse (bunun için fazla eski), `to` 15 sn yanıt vermezse ya da süren bir kopya bir dakika sessiz kalırsa satır `timeout` ile başarısız olur.
+- `to`'nun kullanıcısı dosyaların geldiğini her zamanki gibi görür.
+- Sorulabildiği yerde `features` içinde `files.relay` vardır. Diğer iki cihazın da bunu bilen bir Konrul'u olmalı.
 - Android'de Konrul'un kendi klasörü dışına yazabilmesi için Tüm dosyalar izni gerekir. İzin yoksa dosyalar Konrul'un indirme klasöründe kalır; `paths` nerede olduklarını söyler.
 
 ### Fotoğraflar, videolar ve müzik (kapsam `files`)
@@ -292,6 +302,13 @@ Bilinmesi gerekenler:
 - Verildikten sonra 5 dakika kullanılmayan ya da son isteğinden 30 dakika sonra adres geçersiz olur: yeniden isteyin.
 - Linux ve Windows'ta adresi yalnızca sizin uygulamanız kullanabilir (Linux'ta uygulamanızın başlattığı programlar da, örneğin çalıştırdığınız bir oynatıcı). Konrul bağlantının sürecine bakar; başka bir program `403` alır. Android bunu öğrenemez: orada adresi gizliliği ve kısa ömrü korur.
 - Adres Konrul çalıştığı sürece geçerlidir. Konrul yeniden başlarsa yeniden isteyin.
+
+Bir bilgisayardaki videonun hafif bir kopyası (`quality: "preview"`): yavaş ağdaki bir telefon ya da oynatıcısının çalamadığı bir video için.
+- Bilgisayar onu oynatıldıkça yapar: 720p (kısa kenarı; daha küçük bir video boyunu korur), H.264 ve AAC, parçalı MP4 olarak (`ftyp` ve `moov`, sonra her saniye anahtar kareyle başlayan bir `moof` ve `mdat`). HDR, SDR'ye çevrilir.
+- `size` 0'dır: uzunluk bilinmez. Konrul `GET` ve `HEAD`'i `Content-Length` olmadan ve `Accept-Ranges: none` ile yanıtlar, video bitince yanıtı kapatır. Oynatıcı onu geldikçe çalar (ExoPlayer/Media3 ve KompozR'ın oynatıcısı çalar); süresi ve ileri sarması yoktur.
+- İleri sarmak için aynı `url`'yi `?start_ms=<ms>` ile açın. Yeni yanıt o andan ya da biraz öncesinden başlar (bazı bilgisayarlarda ondan önceki anahtar kareden); oynatıcının konumu orada 0'dan başlar, başlangıcı siz ekleyin.
+- Her istek bilgisayarda ayrı bir kopyadır; oynatıcı bağlantıyı kapatınca ya da bir dakika okunmayınca durur. Bir cihaz aynı anda en çok 3 tane yaptırır (en eskisi durur).
+- Yalnızca bir bilgisayarın videoları (adının uzantısına göre): başka bir dosya için `not_a_video`, bir telefonunki için `unsupported`. Yapamayan (H.264 ya da AAC kodlayıcısı olmayan) ya da Konrul'u eski bir bilgisayar `GET`'i `502` ile yanıtlar. Konuştuğunuz Konrul isteyebiliyorsa `features` içinde `files.stream.preview` vardır.
 - Android'de uygulamanız 127.0.0.1'e düz HTTP'ye izin vermelidir. `res/xml/network_security_config.xml` içinde:
 
   ```xml
@@ -334,6 +351,7 @@ Oradaki uygulama, açık her bağlantısında bir `apps.message` olayı alır (`
 | `devices` | `devices`: `devices`'ın döndürdüğü gibi | `subscribe`'dan sonra, eşleşmiş cihazlar değişince |
 | `received` | `transfer_id`, `device_id`, `paths`, `at` | `subscribe`'dan sonra, dosya gelince (`files.get`'in getirdikleri hariç) |
 | `files.got` | `transfer_id`, `device_id`, `paths` | her zaman, bir `files.get` bitince |
+| `files.copied` | `transfer_id`, `device_id`, `from_device_id`, `paths` | her zaman, iki başka cihaz arasındaki bir kopya öğelerini yerleştirince |
 | `access` | `granted`, `denied` | her zaman, kullanıcı uygulamanız için yanıt verince |
 
 ## Hata kodları
@@ -359,6 +377,7 @@ Oradaki uygulama, açık her bağlantısında bir `apps.message` olayı alır (`
 | `timeout` | Karşı cihaz 20 saniyede yanıt vermedi: ayrıldı ya da Konrul'u o yöntem için fazla eski. Android'de çağrının kendi 25 saniyesinin dolduğu anlamına da gelebilir. |
 | `no_thumb` | O öğenin resmi yok. |
 | `is_a_folder` | Bir klasörde `files.read` / `files.stream`. |
+| `not_a_video`, `unsupported` | `quality: "preview"` ile `files.stream`: video olmayan bir dosya ya da bir telefon. |
 | `not_found`, `not_shared`, `no_permission`, `exists`, `bad_name`, `into_itself` | Karşı cihazın kendi yanıtı. |
 
 ## Daha fazla örnek
@@ -407,11 +426,11 @@ player.play()
 
 ## Sürümler
 
-`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
+`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`to` ile `files.copy` / `files.move`). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
 
 | Sürüm | Eklenenler |
 |---|---|
-| 6 | Diğer uygulamalar `hello`'da her kapsam için gerekçe vermek zorunda (`scopes` bir nesne) ve yalnızca onları kullanabilir; `files.write` kapsamı (dosya değiştirmek `files` içindeydi); 30 gün izin; Ayarlar'da kapsamları kapatmak; betiklerin yollarından, Android uygulamalarının imzalarından tanınması; 60 gün kullanılmayınca düşen izinler; sınırlar (`outside_limits`); isteyen uygulamaya özel, kısa ömürlü `files.stream` adresleri; `undeclared`, `purpose_required`, `unknown_scope`. plyGround'un uygulamaları etkilenmez. plyGround uygulamaları arasında mesajlar: `apps.send`, `apps.has`, `apps.message` olayı. `files.search`. |
+| 6 | Diğer uygulamalar `hello`'da her kapsam için gerekçe vermek zorunda (`scopes` bir nesne) ve yalnızca onları kullanabilir; `files.write` kapsamı (dosya değiştirmek `files` içindeydi); 30 gün izin; Ayarlar'da kapsamları kapatmak; betiklerin yollarından, Android uygulamalarının imzalarından tanınması; 60 gün kullanılmayınca düşen izinler; sınırlar (`outside_limits`); isteyen uygulamaya özel, kısa ömürlü `files.stream` adresleri; `undeclared`, `purpose_required`, `unknown_scope`. plyGround'un uygulamaları etkilenmez. plyGround uygulamaları arasında mesajlar: `apps.send`, `apps.has`, `apps.message` olayı. `files.search`. `files.stream`'in `quality: "preview"`'i. `to` ile `files.copy` / `files.move`, `files.copied` olayı. |
 | 5 | `media.list`, `media.thumb`, `files.read`, `files.stream`, `received`; diğer uygulamalar (`hello`, kapsamlar, `access` olayı) |
 | 4 | Linux ve Windows'ta API; başka bir cihazın dosyaları (`files.*`); `devices`'ta telefonlar |
 | 3 | Yalnızca Android: plyGround'un uygulamaları için `send`, `transfers`, `cancel`, `devices` |

@@ -2660,6 +2660,7 @@ dependencies = [
  "kompoz-filekit",
  "kompoz-graphics",
  "kompoz-media-codec",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "kompoz-video",
  "parking_lot 0.13.0",

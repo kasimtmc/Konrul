@@ -24,6 +24,8 @@ struct Stream {
     made_at: i64,
     /// The app that asked for it (api_server::ApiApp's id).
     owner: String,
+    /// `quality: "preview"`: the video made 720p as it is played, by the device (model/preview_stream.rs).
+    preview: bool,
 }
 
 /// An address nobody used this long after it was given is gone; one unused this long after its last request too.
@@ -108,7 +110,7 @@ pub fn unbase64(text: &str) -> Vec<u8> {
 }
 
 /// The address of `path` on `device` (its `size` known): a new one each time; "" if the server didn't start.
-pub fn url(device: &str, path: &str, name: &str, size: i64, owner: &str) -> String {
+pub fn url(device: &str, path: &str, name: &str, size: i64, owner: &str, preview: bool) -> String {
     let mut guard = STREAMS.lock().unwrap();
     if guard.is_none() {
         let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return String::new() };
@@ -132,8 +134,15 @@ pub fn url(device: &str, path: &str, name: &str, size: i64, owner: &str) -> Stri
         }
     }
     let t = token();
-    streams.by_token.insert(t.clone(), Stream { device: device.into(), path: path.into(), name: name.into(), size, used_at: 0, made_at: now(), owner: owner.into() });
-    format!("http://127.0.0.1:{}/{t}/{}", streams.port, url_part(name))
+    // (a preview is an MP4 whatever the video was: its name says so)
+    let shown = if preview { format!("{}.mp4", name.rsplit_once('.').map_or(name, |(stem, _)| stem)) } else { name.to_string() };
+    streams.by_token.insert(t.clone(), Stream { device: device.into(), path: path.into(), name: shown.clone(), size, used_at: 0, made_at: now(), owner: owner.into(), preview });
+    format!("http://127.0.0.1:{}/{t}/{}", streams.port, url_part(&shown))
+}
+
+/// Whether `path` is a video by its name (files.stream's preview takes only those).
+pub fn is_video(path: &str) -> bool {
+    mime_of(path).starts_with("video/")
 }
 
 fn expired(s: &Stream, now: i64) -> bool {
@@ -275,6 +284,9 @@ async fn serve(mut client: TcpStream) {
         let _ = client.write_all(b"HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").await;
         return;
     };
+    if stream.preview {
+        return serve_preview(client, stream, token, target, head).await;
+    }
     let (mut start, mut end, mut ranged) = (0i64, stream.size - 1, false);
     let range = request.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("range:").map(|v| v.trim().to_string()));
     if let Some(spec) = range.as_deref().and_then(|v| v.strip_prefix("bytes=")) {
@@ -334,6 +346,63 @@ async fn serve(mut client: TcpStream) {
         at = next;
         chunk = c;
     }
+}
+
+/// The next piece of preview `sid` (its video from `start_ms`, started by the first pull); empty at its end, None if
+/// the device can't give it.
+async fn pull(s: &Stream, sid: &str, start_ms: i64) -> Option<Vec<u8>> {
+    let (tx, rx) = oneshot::channel();
+    core_link::ops()
+        .send(OpResult::PreviewRead { device: s.device.clone(), path: s.path.clone(), sid: sid.to_string(), start_ms, reply: tx })
+        .ok()?;
+    rx.await.ok().flatten()
+}
+
+/// A preview's request: a fragmented MP4 of no known length (no ranges), its pieces sent as the device makes them,
+/// from the URL's `?start_ms=` (a seek is a new request; the key frame before it is where it begins). Each request
+/// is a preview of its own on the device, stopped when the player goes.
+async fn serve_preview(mut client: TcpStream, stream: Stream, key: &str, target: &str, head: bool) {
+    const HEADERS: &[u8] = b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: video/mp4\r\nAccept-Ranges: none\r\nCache-Control: no-store\r\n\r\n";
+    if head {
+        let _ = client.write_all(HEADERS).await;
+        return;
+    }
+    let start_ms = target
+        .split_once('?')
+        .map(|(_, q)| q)
+        .unwrap_or_default()
+        .split('&')
+        .find_map(|kv| kv.strip_prefix("start_ms="))
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0)
+        .max(0);
+    let sid = token();
+    // (the first piece before the headers: a device that can't make it is a 502, not an empty 200)
+    let mut piece = match pull(&stream, &sid, start_ms).await {
+        Some(p) => p,
+        None => {
+            core_link::send_app_message(stream.device.clone(), "files.preview_stop", serde_json::json!({ "sid": sid }));
+            let _ = client.write_all(b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").await;
+            return;
+        }
+    };
+    if client.write_all(HEADERS).await.is_ok() {
+        while !piece.is_empty() {
+            // (the next piece asked while this one goes)
+            let (s, id) = (stream.clone(), sid.clone());
+            let ahead = tokio::spawn(async move { pull(&s, &id, start_ms).await });
+            let sent = client.write_all(&piece).await.is_ok();
+            let next = ahead.await.ok().flatten();
+            match (sent, next) {
+                (true, Some(p)) => piece = p,
+                _ => break,
+            }
+            if let Some(st) = STREAMS.lock().unwrap().as_mut().and_then(|g| g.by_token.get_mut(key)) {
+                st.used_at = now();
+            }
+        }
+    }
+    core_link::send_app_message(stream.device.clone(), "files.preview_stop", serde_json::json!({ "sid": sid }));
 }
 
 #[cfg(test)]

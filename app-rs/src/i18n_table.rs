@@ -539,6 +539,7 @@ pub static TABLE: &[(&str, &str)] = &[
     ("Bir aktarımı durdurdu", "Stopped a transfer"),
     ("Bir klasöre baktı", "Looked in a folder"),
     ("Dosya aradı", "Searched for files"),
+    ("{} öğe", "{} items"),
     ("Bir resmin küçüğünü aldı", "Got a thumbnail"),
     ("Dosya aldı", "Got files"),
     ("Bir dosyayı okudu", "Read a file"),

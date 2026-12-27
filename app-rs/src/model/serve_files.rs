@@ -20,6 +20,22 @@ use std::path::{Component, Path, PathBuf};
 struct Upload {
     dir: PathBuf,
     names: BTreeSet<String>,
+    /// A copy across devices' (another device asked the sender for it): that device and its transfer, told where
+    /// the items went (files.relay_placed).
+    report: Option<(String, String)>,
+}
+
+/// A copy across devices this device sends (files.send_to): `paths` to `to`'s folder, once `to` said it takes them.
+struct Forward {
+    transfer: String,
+    /// The device that asked for it, told of its progress (files.relay).
+    asker: String,
+    to: String,
+    paths: Vec<PathBuf>,
+    moved: bool,
+    asked_at: i64,
+    sent: bool,
+    told_at: i64,
 }
 
 /// An offer of a paired device held a moment for its `files.upload` (then asked as usual).
@@ -32,6 +48,7 @@ struct Held {
 
 thread_local! {
     static UPLOADS: RefCell<HashMap<String, Vec<Upload>>> = RefCell::new(HashMap::new());
+    static FORWARDS: RefCell<Vec<Forward>> = RefCell::new(Vec::new());
     static HELD: RefCell<Vec<Held>> = RefCell::new(Vec::new());
     /// Each asker's gallery list (made again on its first page).
     static GALLERY: RefCell<HashMap<String, Vec<GalleryItem>>> = RefCell::new(HashMap::new());
@@ -218,7 +235,8 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
         kind,
         "files.list" | "files.get" | "files.delete" | "files.rename" | "files.mkdir" | "files.copy" | "files.move"
             | "files.upload" | "files.read" | "files.thumb_request" | "gallery.list" | "gallery.thumb_request"
-            | "media.list" | "media.thumb" | "files.tree" | "files.search"
+            | "media.list" | "media.thumb" | "files.tree" | "files.search" | "files.preview_read" | "files.preview_stop"
+            | "files.send_to" | "files.upload_ready" | "files.upload_refused"
     ) {
         return false;
     }
@@ -238,6 +256,13 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
         core_link::send_app_message(peer.clone(), k, v)
     };
     let failed = |path: &str, error: &str| {
+        // (a copy across devices' files.upload: its sender told, which tells the device that asked)
+        if kind == "files.upload"
+            && let Some(t) = body["transfer_id"].as_str()
+        {
+            core_link::send_app_message(peer.clone(), "files.upload_refused", json!({ "transfer_id": t, "error": error }));
+            return;
+        }
         answer(match kind {
             "files.list" => "files.listing",
             _ => "files.error",
@@ -422,7 +447,13 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
                 return true;
             };
             let names = strings(&body["names"]).into_iter().collect();
-            UPLOADS.with(|u| u.borrow_mut().entry(peer.clone()).or_default().push(Upload { dir, names }));
+            // (a copy across devices: its sender waits for this word, and the device that asked hears where they went)
+            let transfer = body["transfer_id"].as_str().filter(|t| !t.is_empty() && t.len() <= 64).map(String::from);
+            let report = transfer.clone().zip(body["report_to"].as_str().filter(|r| !r.is_empty()).map(String::from)).map(|(t, r)| (r, t));
+            UPLOADS.with(|u| u.borrow_mut().entry(peer.clone()).or_default().push(Upload { dir, names, report }));
+            if let Some(t) = transfer {
+                core_link::send_app_message(peer.clone(), "files.upload_ready", json!({ "transfer_id": t }));
+            }
             release_held(s);
         }
         "gallery.list" => {
@@ -512,6 +543,70 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
             }
             answer("files.data", json!({ "path": path, "offset": offset, "size": m.len(), "data": base64_encode(&bytes) }));
         }
+        "files.preview_read" => {
+            // files.stream's preview (model/preview_stream.rs): a video's next bytes, made 720p as they are pulled.
+            let path = str_of(&body["path"]);
+            let Some(full) = in_storage(&path).filter(|f| f.is_file()) else {
+                failed(&path, "not_found");
+                return true;
+            };
+            if media_kind(&full.file_name().unwrap_or_default().to_string_lossy()) != 2 {
+                failed(&path, "not_a_video");
+                return true;
+            }
+            let (peer, req) = (peer.clone(), req.clone());
+            super::preview_stream::pull(peer_id, body, full, move |k, mut v| {
+                if let Some(r) = &req {
+                    v["req"] = r.clone();
+                }
+                core_link::send_app_message(peer.clone(), k, v)
+            });
+        }
+        "files.preview_stop" => super::preview_stream::stop(peer_id, body),
+        "files.send_to" => {
+            // Another device's ask: these files put into `to`'s folder `dir` by this device (its files.upload, then
+            // the files), the asker told how it goes (files.relay).
+            let Some(transfer) = body["transfer_id"].as_str().filter(|t| !t.is_empty() && t.len() <= 64).map(String::from) else { return true };
+            let tell = |state: &str, error: &str| {
+                core_link::send_app_message(peer.clone(), "files.relay", json!({ "transfer_id": transfer, "state": state, "error": error }))
+            };
+            let to = str_of(&body["to"]);
+            let paths: Vec<PathBuf> = strings(&body["paths"]).iter().filter_map(|p| in_storage(p)).filter(|p| p.exists() && *p != root).collect();
+            if paths.is_empty() {
+                tell("failed", "not_found");
+                return true;
+            }
+            match s.peers.peek().into_iter().find(|p| p.id == to && p.paired) {
+                _ if to == peer_id => tell("failed", "bad_request"),
+                None => tell("failed", "not_paired"),
+                Some(p) if !p.online => tell("failed", "device_offline"),
+                Some(_) => {
+                    let names: Vec<String> = paths.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().to_string()).collect();
+                    FORWARDS.with(|f| {
+                        f.borrow_mut().push(Forward { transfer: transfer.clone(), asker: peer.clone(), to: to.clone(), paths, moved: body["move"].as_bool().unwrap_or(false),
+                                                      asked_at: now_ms(), sent: false, told_at: 0 })
+                    });
+                    core_link::send_app_message(to, "files.upload", json!({ "dir": str_of(&body["dir"]), "names": names, "transfer_id": transfer, "report_to": peer.clone() }));
+                }
+            }
+        }
+        "files.upload_ready" | "files.upload_refused" => {
+            // The receiving device's word on a copy across: its files sent now, or the asker told why not.
+            let transfer = str_of(&body["transfer_id"]);
+            let Some(i) = FORWARDS.with(|f| f.borrow().iter().position(|w| w.transfer == transfer && w.to == peer_id && !w.sent)) else { return true };
+            if kind == "files.upload_refused" {
+                let w = FORWARDS.with(|f| f.borrow_mut().remove(i));
+                core_link::send_app_message(w.asker, "files.relay", json!({ "transfer_id": transfer, "state": "failed", "error": str_of(&body["error"]) }));
+            } else {
+                let (paths, asker) = FORWARDS.with(|f| {
+                    let mut f = f.borrow_mut();
+                    f[i].sent = true;
+                    (f[i].paths.clone(), f[i].asker.clone())
+                });
+                core_link::send_files_as(peer.clone(), paths, transfer.clone());
+                core_link::send_app_message(asker, "files.relay", json!({ "transfer_id": transfer, "state": "running", "bytes_done": 0, "bytes_total": 0 }));
+            }
+        }
         "files.thumb_request" => {
             let path = str_of(&body["path"]);
             if let Some(full) = in_storage(&path).filter(|f| is_picture(&f.file_name().unwrap_or_default().to_string_lossy())) {
@@ -523,7 +618,7 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
     true
 }
 
-fn base64_encode(bytes: &[u8]) -> String {
+pub(super) fn base64_encode(bytes: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for c in bytes.chunks(3) {
@@ -577,11 +672,12 @@ fn queue_work(job: Job) {
 #[cfg(not(target_os = "android"))]
 fn video_thumb(peer: String, mut key: Value, full: PathBuf, size: i32) {
     use kompoz::media_engine::engine::{make_playback_engine, EngineConfig};
+    use kompoz::media_engine::SeekMode;
     let decoder = make_playback_engine(&EngineConfig::default()).frame_decoder();
     queue_work(Box::new(move || {
         let uri = full.display().to_string();
         let none = std::collections::BTreeMap::new();
-        let frame = decoder.and_then(|d| d(&uri, 1000, &none).or_else(|| d(&uri, 0, &none)));
+        let frame = decoder.and_then(|d| d(&uri, 1000, SeekMode::EXACT, &none).or_else(|| d(&uri, 0, SeekMode::EXACT, &none)));
         let jpeg = frame.and_then(|f| {
             if f.width <= 0 || f.height <= 0 || f.rgba.len() < (f.width * f.height * 4) as usize {
                 return None;
@@ -1085,6 +1181,18 @@ pub(super) fn place_upload(s: &State, peer_id: &str, files: Vec<String>) -> Vec<
                 out.push(f);
             }
         }
+        // (a copy across devices: the device that asked told where its items are)
+        let mut reports: HashMap<usize, Vec<String>> = HashMap::new();
+        for (i, name) in tops.values() {
+            if list[*i].report.is_some() {
+                reports.entry(*i).or_default().push(list[*i].dir.join(name).display().to_string());
+            }
+        }
+        for (i, paths) in reports {
+            if let Some((asker, transfer)) = &list[i].report {
+                core_link::send_app_message(asker.clone(), "files.relay_placed", json!({ "transfer_id": transfer, "paths": paths }));
+            }
+        }
         // The items placed: no more expected (an upload with none left is done).
         for (top, (i, _)) in tops {
             list[i].names.remove(&top);
@@ -1098,6 +1206,52 @@ pub(super) fn place_upload(s: &State, peer_id: &str, files: Vec<String>) -> Vec<
         }
         out
     })
+}
+
+/// A copy across devices' transfer here went on (`progress`), ended (`done`), or failed (`error`): the asker told
+/// (its progress at most twice a second); a move's files here go once they are there.
+pub(super) fn forwarded(transfer: &str, progress: Option<(i64, i64)>, done: bool, error: &str) {
+    let Some(i) = FORWARDS.with(|f| f.borrow().iter().position(|w| w.transfer == transfer && w.sent)) else { return };
+    if let Some((d, t)) = progress {
+        let (asker, due) = FORWARDS.with(|f| {
+            let mut f = f.borrow_mut();
+            let due = now_ms() - f[i].told_at >= 500;
+            if due {
+                f[i].told_at = now_ms();
+            }
+            (f[i].asker.clone(), due)
+        });
+        if due {
+            core_link::send_app_message(asker, "files.relay", json!({ "transfer_id": transfer, "state": "running", "bytes_done": d, "bytes_total": t }));
+        }
+        return;
+    }
+    let w = FORWARDS.with(|f| f.borrow_mut().remove(i));
+    if done && w.moved {
+        let mut gone = Vec::new();
+        for p in &w.paths {
+            let removed = if p.is_dir() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) };
+            if removed.is_ok() {
+                gone.push(p.display().to_string());
+            }
+        }
+        crate::files::media_changed(&gone);
+    }
+    core_link::send_app_message(w.asker, "files.relay", json!({ "transfer_id": transfer, "state": if done { "done" } else { "failed" }, "error": error }));
+}
+
+/// Copies across devices whose receiving device didn't say it takes them in 15 s: failed ("timeout").
+pub(super) fn forward_tick() {
+    let now = now_ms();
+    let late: Vec<Forward> = FORWARDS.with(|f| {
+        let mut f = f.borrow_mut();
+        let (late, kept): (Vec<Forward>, Vec<Forward>) = f.drain(..).partition(|w| !w.sent && now - w.asked_at >= 15_000);
+        *f = kept;
+        late
+    });
+    for w in late {
+        core_link::send_app_message(w.asker, "files.relay", json!({ "transfer_id": w.transfer, "state": "failed", "error": "timeout" }));
+    }
 }
 
 #[cfg(test)]

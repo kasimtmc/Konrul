@@ -424,6 +424,9 @@ fn handle_event(s: &State, e: Event) {
             });
         }
         Event::TransferProgress { transfer_id, peer_id, direction, bytes_done, bytes_total } => {
+            if direction != Direction::Incoming {
+                super::serve_files::forwarded(&transfer_id, Some((bytes_done as i64, bytes_total as i64)), false, "");
+            }
             s.update_transfer(&transfer_id, &peer_id, direction == Direction::Incoming, |t| {
                 t.waiting = false;
                 t.done = bytes_done as i64;
@@ -452,6 +455,10 @@ fn handle_event(s: &State, e: Event) {
             if incoming && super::device_files::take_pulled(s, &peer_id, &files) {
                 return;
             }
+            // (a copy across devices this device sent for another: that one told)
+            if !incoming {
+                super::serve_files::forwarded(&transfer_id, None, true, "");
+            }
             // (a folder sync's upload: the same)
             if !incoming && super::folder_sync::quiet_upload(&peer_id) {
                 return;
@@ -478,6 +485,9 @@ fn handle_event(s: &State, e: Event) {
                 t.error = clean_error(&error);
             });
             super::folder_sync::transfer_failed(s, &peer_id, &clean_error(&error));
+            if direction != Direction::Incoming {
+                super::serve_files::forwarded(&transfer_id, None, false, &clean_error(&error));
+            }
         }
         Event::ClipboardReceived { peer, text, sensitive } => {
             {
@@ -573,6 +583,7 @@ fn handle_op(s: &State, o: OpResult) {
         OpResult::Api { connection, app: Some(app), .. } => super::api::connected(connection, app),
         OpResult::Api { connection, line, .. } => super::api::request(s, connection, &line),
         OpResult::StreamRead { device, path, offset, length, reply } => super::api::stream_read(s, device, path, offset, length, reply),
+        OpResult::PreviewRead { device, path, sid, start_ms, reply } => super::api::preview_read(s, device, path, sid, start_ms, reply),
         OpResult::ApiClosed { connection } => super::api::closed(connection),
         OpResult::Notice(text) => s.notice(text),
         OpResult::FakeMessages(lines) => fake_messages(s, &lines),

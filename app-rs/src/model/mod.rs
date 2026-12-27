@@ -29,6 +29,7 @@ mod paste;
 mod clipboard_sync;
 mod serve_files;
 mod media_info;
+mod preview_stream;
 mod folder_sync;
 pub mod api;
 mod app_relay;

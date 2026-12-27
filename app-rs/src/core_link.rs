@@ -17,6 +17,8 @@ pub enum OpResult {
     ApiClosed { connection: u64 },
     /// files.stream: a piece of another device's file, its bytes (or None) sent back.
     StreamRead { device: String, path: String, offset: i64, length: i64, reply: tokio::sync::oneshot::Sender<Option<Vec<u8>>> },
+    /// files.stream's preview: the next piece of another device's video made 720p (empty at its end), or None.
+    PreviewRead { device: String, path: String, sid: String, start_ms: i64, reply: tokio::sync::oneshot::Sender<Option<Vec<u8>>> },
     /// Folder syncs' clock (every 5 s).
     SyncTick,
     /// A call's audio here: its twice-a-second look (model/call.rs audio_tick).

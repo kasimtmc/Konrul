@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 pub const API_VERSION: i64 = 6;
 /// What this Konrul's API can do beyond its version (hello's and status's "features").
-const FEATURES: [&str; 2] = ["apps.relay", "files.search"];
+const FEATURES: [&str; 4] = ["apps.relay", "files.search", "files.stream.preview", "files.relay"];
 /// An app's question among the prompts (its request id has this bit).
 pub const APP_PROMPT_BIT: u64 = 1 << 62;
 
@@ -59,6 +59,22 @@ struct Api {
     /// The photos and songs a folder-limited app was shown: (connection, device, kind, id), the only ones whose
     /// pictures it may ask for.
     shown: BTreeSet<(u64, String, String, i64)>,
+    /// files.copy / files.move with `to`: one device's files put by it into another's folder, told as transfers.
+    across: Vec<Across>,
+}
+
+/// A copy or move from one other device (`from`) to another (`to`), done between them (serve_files.rs' files.send_to).
+struct Across {
+    transfer: String,
+    from: String,
+    to: String,
+    connection: u64,
+    name: String,
+    files_total: usize,
+    moved: bool,
+    /// When `from` last said something of it (none yet: when it was asked).
+    heard: i64,
+    started: bool,
 }
 
 struct Ask {
@@ -172,6 +188,12 @@ fn outside_limits(s: &State, connection: u64, who: &ApiApp, method: &str, params
         let device = params["device"].as_str().unwrap_or_default();
         let device = if method == "send" { target(s, device).unwrap_or_default() } else { device.to_string() };
         if !devices.contains(&device) {
+            return Some("outside_limits");
+        }
+        // (files.copy / files.move to another device: that one too)
+        if let Some(to) = params["to"].as_str().filter(|t| !t.is_empty())
+            && !devices.iter().any(|d| d == to)
+        {
             return Some("outside_limits");
         }
     }
@@ -1085,6 +1107,32 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
         "files.delete" => ask("files.delete", json!({ "paths": strings(&params["paths"]) }), String::new(), m),
         "files.rename" => ask("files.rename", json!({ "path": str_of(&params["path"]), "name": str_of(&params["name"]) }), String::new(), m),
         "files.mkdir" => ask("files.mkdir", json!({ "path": str_of(&params["path"]), "name": str_of(&params["name"]) }), String::new(), m),
+        "files.copy" | "files.move" if params["to"].as_str().is_some_and(|t| !t.is_empty() && t != peer) => {
+            // Into another device's folder: `device` sends them to `to` itself (its transfer told as "relay").
+            let to = str_of(&params["to"]);
+            match s.peers.peek().into_iter().find(|p| p.id == to && p.paired) {
+                None => return error("not_paired"),
+                Some(p) if !p.online => return error("device_offline"),
+                _ => {}
+            }
+            let (paths, dir) = (strings(&params["paths"]), str_of(&params["dir"]));
+            if paths.is_empty() || dir.is_empty() {
+                return error("bad_request");
+            }
+            let transfer = random_id();
+            let moved = method == "files.move";
+            let name = match paths.as_slice() {
+                [one] => Path::new(one).file_name().unwrap_or_default().to_string_lossy().to_string(),
+                more => trs("{} öğe", &[&more.len().to_string()]),
+            };
+            API.with(|a| {
+                a.borrow_mut().across.push(Across { transfer: transfer.clone(), from: peer.clone(), to: to.clone(), connection, name, files_total: paths.len(),
+                                                    moved, heard: now_ms(), started: false })
+            });
+            core_link::send_app_message(peer.clone(), "files.send_to", json!({ "paths": paths, "to": to, "dir": dir, "move": moved, "transfer_id": transfer }));
+            api_server::reply(connection, json!({ "id": id, "result": { "transfer_id": transfer } }).to_string());
+            across_told(&transfer, "queued", 0, 0, "");
+        }
         "files.copy" => ask("files.copy", json!({ "paths": strings(&params["paths"]), "dir": str_of(&params["dir"]) }), String::new(), m),
         "files.move" => ask("files.move", json!({ "paths": strings(&params["paths"]), "dir": str_of(&params["dir"]) }), String::new(), m),
         "files.get" => {
@@ -1130,21 +1178,86 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
             }
         }
         "files.stream" => {
-            // TODO(KompozR): `quality: "preview"` — a computer's video made 720p H.264 + AAC as it plays (fragmented MP4
-            // from kompoz-media-transformer, started at the seeked position, cancelled when the player closes); in stage20.
-            // (its size first: a file that isn't there is told now)
+            // (its size first: a file that isn't there is told now). `quality: "preview"`: a computer's video made 720p
+            // H.264 and AAC as it plays (api_stream.rs, model/preview_stream.rs); a phone makes none.
             let path = str_of(&params["path"]);
             if path.is_empty() {
                 return error("bad_request");
             }
-            ask("files.read", json!({ "path": path, "offset": 0, "length": 0 }), path, m)
+            let preview = match params["quality"].as_str().unwrap_or("original") {
+                "original" | "" => false,
+                "preview" => true,
+                _ => return error("bad_request"),
+            };
+            if preview {
+                if !crate::api_stream::is_video(&path) {
+                    return error("not_a_video");
+                }
+                if s.peers.peek().iter().any(|p| p.id == peer && p.platform == "android") {
+                    return error("unsupported");
+                }
+            }
+            ask("files.read", json!({ "path": path, "offset": 0, "length": 0 }), path, if preview { "files.stream:preview".into() } else { m })
         }
         _ => error("unknown_method"),
     }
 }
 
+/// A copy across devices' row, told to apps (direction "relay", its `from_device_id` the device the files are on).
+fn across_told(transfer: &str, state: &str, done: i64, total: i64, error: &str) {
+    let Some(row) = API.with(|a| {
+        a.borrow().across.iter().find(|c| c.transfer == transfer).map(|c| {
+            json!({ "id": c.transfer, "device_id": c.to, "from_device_id": c.from, "name": c.name, "files_done": if state == "done" { c.files_total } else { 0 },
+                    "files_total": c.files_total, "bytes_done": done, "bytes_total": total, "state": state, "error": error, "direction": "relay",
+                    "origin": "api", "move": c.moved })
+        })
+    }) else { return };
+    told(row);
+}
+
+/// What the devices of a copy across say of it: `from` its progress and end (files.relay), `to` where the files went
+/// (files.relay_placed, told as "files.copied").
+fn across_answer(peer_id: &str, kind: &str, body: &Value) -> bool {
+    if !matches!(kind, "files.relay" | "files.relay_placed") {
+        return false;
+    }
+    let transfer = body["transfer_id"].as_str().unwrap_or_default().to_string();
+    let found = API.with(|a| {
+        let mut a = a.borrow_mut();
+        let c = a.across.iter_mut().find(|c| c.transfer == transfer && if kind == "files.relay" { c.from == peer_id } else { c.to == peer_id })?;
+        c.heard = now_ms();
+        Some((c.connection, c.from.clone(), c.to.clone()))
+    });
+    let Some((connection, from, to)) = found else { return true };
+    if kind == "files.relay_placed" {
+        api_server::reply(connection, json!({ "event": "files.copied", "transfer_id": transfer, "device_id": to, "from_device_id": from,
+                                              "paths": body["paths"] }).to_string());
+        return true;
+    }
+    let state = body["state"].as_str().unwrap_or("running");
+    let (done, total) = (body["bytes_done"].as_i64().unwrap_or(0), body["bytes_total"].as_i64().unwrap_or(0));
+    match state {
+        "done" | "failed" => {
+            across_told(&transfer, state, if state == "done" { total } else { done }, total, body["error"].as_str().unwrap_or_default());
+            API.with(|a| a.borrow_mut().across.retain(|c| c.transfer != transfer));
+        }
+        _ => {
+            API.with(|a| {
+                if let Some(c) = a.borrow_mut().across.iter_mut().find(|c| c.transfer == transfer) {
+                    c.started = true;
+                }
+            });
+            across_told(&transfer, "running", done, total, "");
+        }
+    }
+    true
+}
+
 /// Another device's answer: the API's when its `req` (or, for a small picture, its path) says so.
 pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool {
+    if across_answer(peer_id, kind, body) {
+        return true;
+    }
     if !matches!(kind, "files.listing" | "files.found" | "files.thumb" | "files.changed" | "files.error" | "files.data" | "media.page" | "media.picture") {
         return false;
     }
@@ -1177,16 +1290,21 @@ pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
         return true;
     }
     let value = match kind {
-        "files.data" if q.method == "files.stream" => {
+        "files.data" if q.method == "files.stream" || q.method == "files.stream:preview" => {
+            let preview = q.method == "files.stream:preview";
             let size = body["size"].as_i64().unwrap_or(0);
             let name = Path::new(&q.path).file_name().unwrap_or_default().to_string_lossy().to_string();
             let owner = API.with(|a| a.borrow().apps.get(&q.connection).map(|w| w.id.clone())).unwrap_or_default();
-            let url = crate::api_stream::url(peer_id, &q.path, &name, size, &owner);
+            let url = crate::api_stream::url(peer_id, &q.path, &name, if preview { 0 } else { size }, &owner, preview);
             if url.is_empty() {
                 reply(json!({ "id": q.id, "error": { "code": "failed" } }));
                 return true;
             }
-            json!({ "url": url, "size": size })
+            if preview {
+                json!({ "url": url, "size": 0, "quality": "preview", "seekable": false })
+            } else {
+                json!({ "url": url, "size": size, "quality": "original" })
+            }
         }
         "files.data" => json!({ "path": body["path"], "offset": body["offset"], "size": body["size"], "data": body["data"] }),
         "media.page" => {
@@ -1238,7 +1356,16 @@ pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
 /// Asks unanswered for 20 seconds (a device gone, or one too old to say req) end in "timeout".
 pub(super) fn tick() {
     super::app_relay::tick();
+    super::serve_files::forward_tick();
     let now = now_ms();
+    // (a copy across its sending device never spoke of in 20 s, or went quiet a minute while sending: failed)
+    let quiet: Vec<String> = API.with(|a| {
+        a.borrow().across.iter().filter(|c| now - c.heard >= if c.started { 60_000 } else { 20_000 }).map(|c| c.transfer.clone()).collect()
+    });
+    for t in quiet {
+        across_told(&t, "failed", 0, 0, "timeout");
+        API.with(|a| a.borrow_mut().across.retain(|c| c.transfer != t));
+    }
     let gone: Vec<Ask> = API.with(|a| {
         let mut a = a.borrow_mut();
         let keys: Vec<i64> = a.asks.iter().filter(|(_, q)| now - q.at >= 20_000 && !q.method.starts_with("files.get:")).map(|(k, _)| *k).collect();
@@ -1268,6 +1395,22 @@ pub(super) fn stream_read(s: &State, device: String, path: String, offset: i64, 
         req
     });
     core_link::send_app_message(device, "files.read", json!({ "path": path, "offset": offset, "length": length, "req": req }));
+}
+
+/// A piece of a streamed preview, asked of the device for api_stream.rs (its bytes, empty at its end, or None).
+pub(super) fn preview_read(s: &State, device: String, path: String, sid: String, start_ms: i64, reply: tokio::sync::oneshot::Sender<Option<Vec<u8>>>) {
+    if !s.peers.peek().iter().any(|p| p.id == device && p.paired && p.online) {
+        let _ = reply.send(None);
+        return;
+    }
+    let req = API.with(|a| {
+        let mut a = a.borrow_mut();
+        a.next_req += 1;
+        let req = a.next_req;
+        a.asks.insert(req, Ask { waiter: Some(reply), connection: 0, id: Value::Null, peer: device.clone(), method: "preview".into(), path: path.clone(), at: now_ms(), offset: 0, limit: 0 });
+        req
+    });
+    core_link::send_app_message(device, "files.preview_read", json!({ "path": path, "sid": sid, "start_ms": start_ms, "req": req }));
 }
 
 /// Whether an offer's items (their top names) are all what an app's files.get asked of that device.
