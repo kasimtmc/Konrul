@@ -30,6 +30,8 @@ airlink-desktop = { path = "../core/airlink-desktop" }
 # Cloud drives (OneDrive, Dropbox, Google Drive), and mounted as folders (Linux).
 airlink-cloud = { path = "../core/airlink-cloud" }
 airlink-mount = { path = "../core/airlink-mount" }
+# A computer's videos' pictures for a paired device (model/serve_files.rs: load_video_thumbnail).
+kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features = ["media"] }
 
 [build-dependencies]
 # (Windows' resources: the icon, the manifest, the version information; the crate without its platforms)

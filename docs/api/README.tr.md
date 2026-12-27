@@ -272,7 +272,7 @@ Bunların hepsi `device` alır. `kind`, `visual` (fotoğraflar ve videolar; vars
 
 Bilgisayarda:
 - Videoların boyutu, süresi ve küçük resmi yoktur.
-- Kapağı olmayan bir şarkı `no_thumb` yanıtını alır.
+- Kapağı olmayan bir şarkı `no_thumb` yanıtını alır. Bilgisayardaki bir videonun resmi, birinci saniyesindeki (ya da ilk) karesidir.
 
 Bir öğenin `path`'ini almak için `files.get`'e, çalmak için `files.stream`'e verin.
 

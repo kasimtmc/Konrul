@@ -271,7 +271,7 @@ Where the items come from:
 
 On a computer:
 - A video has no size, length or thumbnail.
-- A song with no cover answers `no_thumb`.
+- A song with no cover answers `no_thumb`. A computer's video gets its frame at one second (or its first) as its picture.
 
 Give an item's `path` to `files.get` to fetch it, or to `files.stream` to play it.
 

@@ -503,26 +503,29 @@ fn base64_encode(bytes: &[u8]) -> String {
 
 type Job = Box<dyn FnOnce() + Send>;
 
-/// Work for devices browsing this computer (small pictures, the music list), one at a time on one worker thread;
-/// more than 400 waiting: the newest left out (a device scrolling fast asks again).
-static WORK: std::sync::Mutex<(std::collections::VecDeque<Job>, bool)> = std::sync::Mutex::new((std::collections::VecDeque::new(), false));
+/// Work for devices browsing this computer (small pictures, a video's frame, the music list) on up to four worker
+/// threads (a slow video not holding the pictures behind it); more than 400 waiting: the newest left out (a device
+/// scrolling fast asks again).
+static WORK: std::sync::Mutex<(std::collections::VecDeque<Job>, usize)> = std::sync::Mutex::new((std::collections::VecDeque::new(), 0));
 
 fn queue_work(job: Job) {
+    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(1, 4);
     let mut w = WORK.lock().unwrap();
     if w.0.len() > 400 {
         return;
     }
     w.0.push_back(job);
-    if std::mem::replace(&mut w.1, true) {
+    if w.1 >= workers {
         return;
     }
+    w.1 += 1;
     std::thread::spawn(|| loop {
         let job = {
             let mut w = WORK.lock().unwrap();
             match w.0.pop_front() {
                 Some(j) => j,
                 None => {
-                    w.1 = false;
+                    w.1 -= 1;
                     return;
                 }
             }
@@ -531,8 +534,42 @@ fn queue_work(job: Job) {
     });
 }
 
-/// A small picture of a picture file, or of a song's cover (`cover`): PNG, base64, at most about `size` px, made off
+/// A small picture of a picture file, or of a song's cover (`cover`): JPEG, base64, `size` px on its longer side at most, made off
 /// the UI thread and sent ("" if there is none, for a song).
+/// A computer's video's picture for media.thumb: its frame at one second (or its first), JPEG, `size` on its longer
+/// side, decoded by the media engine a player here would use; "" when there is none. The platform's engine is made
+/// on the UI thread (its maker is the UI thread's), its frame decoder run on the worker.
+#[cfg(not(target_os = "android"))]
+fn video_thumb(peer: String, mut key: Value, full: PathBuf, size: i32) {
+    use kompoz::media_engine::engine::{make_playback_engine, EngineConfig, PlaybackEngine};
+    let decoder = make_playback_engine(&EngineConfig::default()).frame_decoder();
+    queue_work(Box::new(move || {
+        let uri = full.display().to_string();
+        let none = std::collections::BTreeMap::new();
+        let frame = decoder.and_then(|d| d(&uri, 1000, &none).or_else(|| d(&uri, 0, &none)));
+        let jpeg = frame.and_then(|f| {
+            if f.width <= 0 || f.height <= 0 || f.rgba.len() < (f.width * f.height * 4) as usize {
+                return None;
+            }
+            // (its pixels' aspect ratio and then `size`, never larger)
+            let (w, h) = (f.display_width(), f.height);
+            let image = kompoz::graphics::image::ImageBitmap::from_pixels(f.width, f.height, f.rgba)?;
+            let scale = (size as f64 / w.max(h) as f64).min(1.0);
+            let (nw, nh) = (((w as f64 * scale).round() as i32).max(1), ((h as f64 * scale).round() as i32).max(1));
+            let image = kompoz::graphics::image::resize_exact(&image, nw, nh);
+            kompoz::graphics::image::encode_jpeg(image.width(), image.height(), &image.pixels(), 85)
+        });
+        key["jpeg"] = jpeg.map(|j| base64_encode(&j)).unwrap_or_default().into();
+        core_link::send_app_message(peer, "media.picture", key);
+    }));
+}
+
+#[cfg(target_os = "android")]
+fn video_thumb(peer: String, mut key: Value, _full: PathBuf, _size: i32) {
+    key["jpeg"] = "".into();
+    core_link::send_app_message(peer, "media.picture", key);
+}
+
 fn thumb(peer: String, kind: &'static str, mut key: Value, full: PathBuf, size: i32, cover: bool) {
     queue_work(Box::new(move || {
         let bytes = if cover {
@@ -545,7 +582,15 @@ fn thumb(peer: String, kind: &'static str, mut key: Value, full: PathBuf, size: 
         } else {
             std::fs::read(&full).unwrap_or_default()
         };
-        let image = (!bytes.is_empty() && bytes.len() <= 80_000_000).then(|| kompoz::prelude::decode_to_image_bitmap(&bytes)).flatten();
+        // (decoded already small, a JPEG by its DCT scaling, and upright as its EXIF says)
+        let image = (!bytes.is_empty() && bytes.len() <= 80_000_000)
+            .then(|| {
+                use kompoz::graphics::image::{decode_image_oriented, ExifOrientationPolicy, ImageRequestSize};
+                let mut request = ImageRequestSize::new(size, size, false);
+                request.jpeg_dct_scaling = true;
+                decode_image_oriented(&bytes, request, ExifOrientationPolicy::RespectPerformant)
+            })
+            .flatten();
         // (no picture: said at once, "" — not left to time out)
         let Some(mut image) = image else {
             key["jpeg"] = "".into();
@@ -675,8 +720,12 @@ fn media_api(peer: String, kind: &str, body: &Value, req: Option<Value>) {
         let path = if audio {
             SONGS.lock().unwrap().lists.get(&peer).and_then(|l| l.iter().find(|s| s.id == id).map(|s| s.path.clone()))
         } else {
-            // TODO(KompozR): a video's frame for its picture on a computer (asked: video_frame_at); until then no_thumb
-            GALLERY.with(|g| g.borrow().get(&peer).and_then(|l| l.iter().find(|i| i.id == id && !i.video).map(|i| i.path.clone())))
+            let item = GALLERY.with(|g| g.borrow().get(&peer).and_then(|l| l.iter().find(|i| i.id == id).map(|i| (i.path.clone(), i.video))));
+            if let Some((path, true)) = item {
+                video_thumb(peer, with_req(json!({ "id": id })), path, size);
+                return;
+            }
+            item.map(|(path, _)| path)
         };
         match path {
             Some(path) => thumb(peer, "media.picture", with_req(json!({ "id": id })), path, size, audio),
