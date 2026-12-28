@@ -12,6 +12,7 @@ mod call;
 pub mod share;
 mod phone_network;
 mod phone_hotspot;
+mod computer_network;
 mod updates;
 mod remote;
 mod gamepad_rule;

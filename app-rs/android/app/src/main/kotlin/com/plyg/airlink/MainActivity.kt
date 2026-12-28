@@ -246,6 +246,10 @@ class MainActivity : KompozActivity() {
         }
         @JvmStatic fun stopPhoneNetwork() = PhoneNetwork.stop()
         @JvmStatic fun phoneNetwork(): String = PhoneNetwork.snapshot()
+        /** A computer's own Wi-Fi network, joined for Konrul alone (ComputerNetwork). */
+        @JvmStatic fun computerNetwork(): String = ComputerNetwork.snapshot()
+        @JvmStatic fun joinComputerNetwork(ssid: String, password: String) = ComputerNetwork.join(ssid, password)
+        @JvmStatic fun leaveComputerNetwork() = ComputerNetwork.leave()
         @JvmStatic fun batteryRestricted(): Boolean =
             AirLinkService.appContext?.let(BootReceiver::batteryRestricted) == true
         @JvmStatic fun requestBatteryExemption() {
@@ -509,8 +513,8 @@ class MainActivity : KompozActivity() {
         @JvmStatic fun allowAppForAWhile(requestId: Long) = nativeAllowAppForAWhile(requestId)
         @JvmStatic fun plygroundAppInstalled(app: String): Boolean =
             AirLinkService.appContext?.let { AirLinkApi.plygroundAppInstalled(it, app) } == true
-        @JvmStatic fun sendAppMessage(app: String, device: String, from: String, body: String): Boolean =
-            AirLinkService.appContext?.let { AirLinkApi.sendAppMessage(it, app, device, from, body) } == true
+        @JvmStatic fun sendAppMessage(app: String, device: String, from: String, body: String): String =
+            AirLinkService.appContext?.let { AirLinkApi.sendAppMessage(it, app, device, from, body) } ?: ""
 
         private const val PASSWORD_NOTIFICATION = 4900
 

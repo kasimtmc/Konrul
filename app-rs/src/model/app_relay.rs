@@ -134,6 +134,9 @@ pub(super) fn app_seen(s: &State, connection: u64, who: &api_server::ApiApp) {
         r.held = rest;
         mine.into_iter().map(|h| h.line).collect()
     });
+    if !lines.is_empty() {
+        log(&format!("konrul: {} held apps.message(s) for {name} given to its new connection", lines.len()));
+    }
     for line in lines {
         api_server::reply(connection, line);
     }
@@ -147,10 +150,14 @@ pub(super) fn request(s: &State, connection: u64, id: Value, who: &api_server::A
         return error("not_allowed");
     }
     let peer = params["device"].as_str().unwrap_or_default().to_string();
-    match s.peers.peek().into_iter().find(|p| p.id == peer && p.paired) {
-        None => return error("not_paired"),
-        Some(p) if !p.online => return error("device_offline"),
-        _ => {}
+    // (this device: its own id, or none given — an app of this device's, Raf on the phone handing Sergi a file)
+    let here = peer.is_empty() || peer == s.me.peek().id;
+    if !here {
+        match s.peers.peek().into_iter().find(|p| p.id == peer && p.paired) {
+            None => return error("not_paired"),
+            Some(p) if !p.online => return error("device_offline"),
+            _ => {}
+        }
     }
     let app = short(params["app"].as_str().unwrap_or_default());
     if !valid_app(&app) {
@@ -170,6 +177,21 @@ pub(super) fn request(s: &State, connection: u64, id: Value, who: &api_server::A
         "apps.has" => json!({ "app": app }),
         _ => return error("unknown_method"),
     };
+    if here {
+        if method == "apps.has" {
+            let (installed, running) = has(s, &app);
+            let line = json!({ "id": id, "result": { "installed": installed, "running": running } });
+            return api_server::reply(connection, line.to_string());
+        }
+        let me = s.me.peek().id;
+        return deliver(s, &me, &body, &|result: &str| {
+            let line = match result {
+                "ok" => json!({ "id": id, "result": {} }),
+                code => json!({ "id": id, "error": { "code": code } }),
+            };
+            api_server::reply(connection, line.to_string());
+        });
+    }
     let req = RELAY.with(|r| {
         let mut r = r.borrow_mut();
         r.next += 1;
@@ -186,9 +208,8 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
     match kind {
         "apps.relay" => relay_in(s, peer_id, body),
         "apps.has" => {
-            let app = short(body["app"].as_str().unwrap_or_default());
-            let (installed, running) = if valid_app(&app) { (installed(s, &app), !connections(&app).is_empty()) } else { (false, false) };
-            core_link::send_app_message(peer_id.to_string(), "apps.had", json!({ "req": body["req"], "installed": installed || running, "running": running }));
+            let (installed, running) = has(s, &short(body["app"].as_str().unwrap_or_default()));
+            core_link::send_app_message(peer_id.to_string(), "apps.had", json!({ "req": body["req"], "installed": installed, "running": running }));
         }
         "apps.relayed" | "apps.had" => {
             let asked = body["req"].as_i64().and_then(|req| {
@@ -213,9 +234,25 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
     true
 }
 
-/// A message for an app of this device's: to its connections, else (asked to open it) opened and held for it.
+/// plyGround's app `app` on this device: (installed, running).
+fn has(s: &State, app: &str) -> (bool, bool) {
+    if !valid_app(app) {
+        return (false, false);
+    }
+    let running = !connections(app).is_empty();
+    (running || installed(s, app), running)
+}
+
+/// Another device's message for an app of this device's.
 fn relay_in(s: &State, peer_id: &str, body: &Value) {
-    let answer = |result: &str| core_link::send_app_message(peer_id.to_string(), "apps.relayed", json!({ "req": body["req"], "result": result }));
+    deliver(s, peer_id, body, &|result: &str| {
+        core_link::send_app_message(peer_id.to_string(), "apps.relayed", json!({ "req": body["req"], "result": result }))
+    });
+}
+
+/// A message for an app of this device's (from `peer_id`: another device, or this one): to its connections, else
+/// (asked to open it) opened and held for it; `answer` gets "ok" or the error's code.
+fn deliver(s: &State, peer_id: &str, body: &Value, answer: &dyn Fn(&str)) {
     let app = short(body["app"].as_str().unwrap_or_default());
     let from = short(body["from"].as_str().unwrap_or_default());
     if !valid_app(&app) || !valid_app(&from) {
@@ -233,10 +270,29 @@ fn relay_in(s: &State, peer_id: &str, body: &Value) {
     // (Android: asked to open it, its service started with the message even while it runs — an app in the background
     // can't start its own foreground service, and without one Android mutes its sound)
     #[cfg(target_os = "android")]
-    if body["open"].as_bool().unwrap_or(false) && installed(s, &app) && open(s, &app, peer_id, &from, &message) {
-        return answer("ok");
+    if body["open"].as_bool().unwrap_or(false) && installed(s, &app) {
+        match open(s, &app, peer_id, &from, &message).as_str() {
+            "service" => {
+                log(&format!("konrul: apps.message for {app} from {from} on {}: started its service with it", short_id(peer_id)));
+                return answer("ok");
+            }
+            "broadcast" => {
+                // (a running app's receiver gets it; one that isn't running may never be started by the broadcast — a
+                // phone like Xiaomi's won't — so it is held for the app's first connection too: opened by the user
+                // or the sending app, it gets it then)
+                if to.is_empty() {
+                    log(&format!("konrul: apps.message for {app} from {from} on {}: broadcast, not connected: held 15 s too", short_id(peer_id)));
+                    RELAY.with(|r| r.borrow_mut().held.push(Held { app, line, until: now_ms() + HOLD_MS }));
+                } else {
+                    log(&format!("konrul: apps.message for {app} from {from} on {}: broadcast to the running app", short_id(peer_id)));
+                }
+                return answer("ok");
+            }
+            _ => {}
+        }
     }
     if !to.is_empty() {
+        log(&format!("konrul: apps.message for {app} from {from} on {}: to {} connection(s)", short_id(peer_id), to.len()));
         for c in to {
             api_server::reply(c, line.clone());
         }
@@ -248,14 +304,24 @@ fn relay_in(s: &State, peer_id: &str, body: &Value) {
     if !body["open"].as_bool().unwrap_or(false) {
         return answer("not_running");
     }
-    if !open(s, &app, peer_id, &from, &message) {
+    if open(s, &app, peer_id, &from, &message).is_empty() {
         return answer("app_missing");
     }
-    #[cfg(not(target_os = "android"))]
+    log(&format!("konrul: apps.message for {app} from {from} on {}: not connected, opened it and held the message 15 s", short_id(peer_id)));
     RELAY.with(|r| r.borrow_mut().held.push(Held { app, line, until: now_ms() + HOLD_MS }));
-    #[cfg(target_os = "android")]
-    let _ = line; // (the broadcast that opened it carried the message)
     answer("ok")
+}
+
+fn short_id(id: &str) -> &str {
+    &id[..id.len().min(8)]
+}
+
+/// A line in the log (Android's logcat, a computer's stderr).
+fn log(line: &str) {
+    #[cfg(target_os = "android")]
+    crate::android::bridge::log(line);
+    #[cfg(not(target_os = "android"))]
+    eprintln!("{line}");
 }
 
 /// The connections of plyGround's app `app` on this device that are there now.
@@ -313,21 +379,45 @@ fn program(_s: &State, _app: &str) -> Option<()> {
 
 /// Starts plyGround's app `app` (on Android: a broadcast to it carrying the message, which starts its process).
 #[cfg(target_os = "android")]
-fn open(_s: &State, app: &str, peer_id: &str, from: &str, message: &Value) -> bool {
-    use crate::android::bridge::{call_bool, Arg};
-    call_bool("MainActivity", "sendAppMessage", &[Arg::Str(app), Arg::Str(peer_id), Arg::Str(from), Arg::Str(&message.to_string())])
+/// How it went: "service", "broadcast", or "" (not installed).
+fn open(_s: &State, app: &str, peer_id: &str, from: &str, message: &Value) -> String {
+    use crate::android::bridge::{call_string, Arg};
+    call_string("MainActivity", "sendAppMessage", &[Arg::Str(app), Arg::Str(peer_id), Arg::Str(from), Arg::Str(&message.to_string())])
+        .unwrap_or_default()
 }
 
 #[cfg(not(target_os = "android"))]
-fn open(s: &State, app: &str, _peer_id: &str, _from: &str, _message: &Value) -> bool {
-    let Some(mut command) = program(s, app) else { return false };
+/// "program" when started, "" when it couldn't be.
+fn open(s: &State, app: &str, _peer_id: &str, _from: &str, _message: &Value) -> String {
+    let Some(mut command) = program(s, app) else { return String::new() };
     command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    command.spawn().is_ok()
+    if command.spawn().is_ok() { "program".into() } else { String::new() }
 }
 
 /// Unanswered questions end in "timeout"; held messages nobody came for go.
 pub(super) fn tick() {
     let now = now_ms();
+    // A held message goes to its app's connection once there is one, an older one included: an app that runs as a
+    // single instance hands the program Konrul started over to the one already running, which never asks again.
+    let given: Vec<(Vec<u64>, String, String)> = RELAY.with(|r| {
+        let mut r = r.borrow_mut();
+        let mut given = Vec::new();
+        r.held.retain(|h| {
+            let to = connections(&h.app);
+            if to.is_empty() {
+                return true;
+            }
+            given.push((to, h.line.clone(), h.app.clone()));
+            false
+        });
+        given
+    });
+    for (to, line, app) in given {
+        log(&format!("konrul: a held apps.message for {app} given to {} connection(s)", to.len()));
+        for c in to {
+            api_server::reply(c, line.clone());
+        }
+    }
     let gone: Vec<Asked> = RELAY.with(|r| {
         let mut r = r.borrow_mut();
         r.held.retain(|h| h.until > now);

@@ -185,6 +185,9 @@ struct Inner {
     cfg: NodeConfig,
     info: DeviceInfo,
     endpoint: Endpoint,
+    /// A second handle on the endpoint's socket ([`Node::socket_fd`]).
+    #[cfg_attr(not(unix), allow(dead_code))]
+    socket: std::net::UdpSocket,
     trust: Mutex<TrustStore>,
     events: broadcast::Sender<Event>,
     pending: Mutex<HashMap<u64, oneshot::Sender<bool>>>,
@@ -250,7 +253,7 @@ impl Node {
             )?;
         }
 
-        let mut endpoint = bind(&identity, cfg.port)?;
+        let (mut endpoint, socket) = bind(&identity, cfg.port)?;
         endpoint.set_default_client_config(tls::client_config(&identity)?);
         let port = endpoint.local_addr()?.port();
 
@@ -268,6 +271,7 @@ impl Node {
             cfg,
             info,
             endpoint,
+            socket,
             trust: Mutex::new(trust),
             events,
             pending: Mutex::new(HashMap::new()),
@@ -393,6 +397,15 @@ impl Node {
             bail!("cannot pair with this device itself");
         }
         self.pair_over(conn, peer, addr).await
+    }
+
+    /// The node's UDP socket (a second handle on it): on Android, tied to another network and back
+    /// (`android_setsocknetwork`) while the phone is on a computer's own Wi-Fi network, joined for Konrul only,
+    /// so its packets go over it with the port unchanged.
+    #[cfg(unix)]
+    pub fn socket_fd(&self) -> std::os::fd::RawFd {
+        use std::os::fd::AsRawFd;
+        self.inner.socket.as_raw_fd()
     }
 
     /// Reaches the device at `addr` when discovery cannot (the phone's own Wi-Fi network, where
@@ -672,16 +685,22 @@ pub fn read_saved_name(data_dir: &std::path::Path) -> Option<String> {
     v.get("device_name")?.as_str().map(str::to_owned)
 }
 
-fn bind(identity: &Identity, port: Option<u16>) -> Result<Endpoint> {
+fn bind(identity: &Identity, port: Option<u16>) -> Result<(Endpoint, std::net::UdpSocket)> {
     let server = tls::server_config(identity)?;
     let addr = |p| SocketAddr::from((Ipv4Addr::UNSPECIFIED, p));
-    if let Some(p) = port {
-        match Endpoint::server(server.clone(), addr(p)) {
-            Ok(e) => return Ok(e),
-            Err(e) => warn!("port {p} unavailable ({e}), using a random port"),
+    let socket = match port.map(|p| std::net::UdpSocket::bind(addr(p))) {
+        Some(Ok(s)) => s,
+        Some(Err(e)) => {
+            warn!("port {} unavailable ({e}), using a random port", port.unwrap_or_default());
+            std::net::UdpSocket::bind(addr(0))?
         }
-    }
-    Ok(Endpoint::server(server, addr(0))?)
+        None => std::net::UdpSocket::bind(addr(0))?,
+    };
+    // (what Endpoint::server does with the address, the socket kept)
+    let second = socket.try_clone()?;
+    let runtime = quinn::default_runtime().ok_or_else(|| anyhow!("no async runtime"))?;
+    let endpoint = Endpoint::new(quinn::EndpointConfig::default(), Some(server), socket, runtime)?;
+    Ok((endpoint, second))
 }
 
 fn on_discovery(weak: &Weak<Inner>, ev: DiscoveryEvent) {

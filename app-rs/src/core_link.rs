@@ -51,6 +51,8 @@ pub enum OpResult {
     SmsRefresh,
     /// This computer joined (or failed to join) a phone's own Wi-Fi network: Konrul on the phone is at its gateway.
     Joined { gateway: String, error: String },
+    /// This computer's own Wi-Fi network opened (or why not).
+    NetworkOpened { ssid: String, password: String, error: String },
     /// connect_address reached the device (or not: why).
     Connected { error: Option<String> },
     /// An update check's end: the newer release, none, or why not; `silent`: the automatic one's.

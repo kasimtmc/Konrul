@@ -68,6 +68,11 @@ pub fn is_desktop() -> bool {
     !cfg!(target_os = "android")
 }
 
+/// Linux (its Wi-Fi card leaves its own network while it is an access point).
+pub fn is_linux() -> bool {
+    cfg!(target_os = "linux")
+}
+
 /// The app's title.
 pub const TITLE: &str = "Konrul";
 

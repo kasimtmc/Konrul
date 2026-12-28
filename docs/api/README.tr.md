@@ -60,6 +60,7 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"Uygulamam","scop
   `<queries><provider android:authorities="com.plyg.airlink.api" /></queries>`
 - `call` bir Bundle döndürür; içindeki `"response"` yanıt satırıdır. Konrul kurulu değilse `call` `IllegalArgumentException` fırlatır (bilinmeyen sağlayıcı).
 - Çağrı yanıt gelene kadar, en çok 25 saniye bekler. Asla UI iş parçacığında çağırmayın.
+- Her isteğe ayrı bir `id` verin. Bir uygulamanın bütün çağrıları Konrul'a tek bağlantıdır ve yanıtlar isteklere `id` ile eşlenir; aynı anda giden, aynı `id`li iki istek (örneğin farklı iş parçacıklarından bir okuma, bir küçük resim ve `devices`) birbirinin yanıtını alabilir. Yanıttaki `id`nin isteğinizinki olduğuna bakın.
 - Olaylar kendiliğinden gelmez. Bir iş parçacığında döngüyle isteyin:
   - `{"id": …, "method": "events", "params": {"wait_ms": 20000}}` gönderin.
   - Yanıt `"result": [<olay>, …]` olur: son çağrınızdan beri gelen her şey. En az bir olay için `wait_ms` kadar bekler.
@@ -336,9 +337,10 @@ Oradaki uygulama, açık her bağlantısında bir `apps.message` olayı alır (`
 {"event": "apps.message", "device": "<gönderen cihazın kimliği>", "app": "tini", "body": {"tini": 1, "play": "…"}}
 ```
 
+- `device` bu cihazın kendisi olabilir (kendi id'si ya da `""`): mesajı bu cihazdaki uygulama alır, aynı biçimde açılır; `apps.has` bu cihaz için yanıtlar. `apps.message`'ın `device`'ı o zaman bu cihazın id'sidir.
 - Uygulama orada çalışmıyorsa `apps.send` `not_running` yanıtını verir; `open` true ise Konrul onu başlatır.
   - Bilgisayarda Konrul programı en son bağlandığı yerden başlatır (yoksa `PATH`'teki `<app>` / `plyground-<app>`, ya da Flatpak'ı) ve mesajı onun için 15 saniye tutar. Uygulama ilk isteğini yapar yapmaz mesaj gelir.
-  - Android'de Konrul, uygulamanın `com.plyg.permission.AIRLINK_API` arkasında `com.plyg.airlink.action.APP_MESSAGE` eylemini alan dışa açık hizmetini ön plan hizmeti olarak başlatır (uygulama birkaç saniye içinde `startForeground` çağırmalıdır). `open` ile bunu uygulama çalışırken de yapar: arka plandaki bir uygulama kendi ön plan hizmetini başlatamaz ve Android onsuz sesini kısar; mesaj o zaman yalnız bu başlatmayla gelir, ayrıca olay olarak gelmez. Böyle bir hizmeti olmayan ya da Android'in başlatmadığı uygulamaya aynı eylemle açık bir yayın gider; bu yayın uygulamanın sürecini başlatır. İkisini de yalnızca `com.plyg.permission.AIRLINK_API` iznine sahip olanlar gönderebilir. Manifest'te hizmeti ya da bir alıcıyı tanımlayın. Ekler: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (gönderen) ve `com.plyg.airlink.extra.BODY` (JSON metni olarak gövde).
+  - Android'de Konrul, uygulamanın `com.plyg.permission.AIRLINK_API` arkasında `com.plyg.airlink.action.APP_MESSAGE` eylemini alan dışa açık hizmetini ön plan hizmeti olarak başlatır (uygulama birkaç saniye içinde `startForeground` çağırmalıdır). `open` ile bunu uygulama çalışırken de yapar: arka plandaki bir uygulama kendi ön plan hizmetini başlatamaz ve Android onsuz sesini kısar; mesaj o zaman yalnız bu başlatmayla gelir, ayrıca olay olarak gelmez. Böyle bir hizmeti olmayan ya da Android'in başlatmadığı uygulamaya aynı eylemle açık bir yayın gider; bu yayın uygulamanın sürecini başlatır. Bazı telefonlar (Xiaomi) çalışmayan bir uygulamayı yayın için başlatmaz; bu yüzden uygulama bağlı değilse mesaj ayrıca 15 sn saklanır ve ilk bağlantısında (kullanıcı ya da gönderen uygulama onu açınca) `apps.message` olayı olarak gelir. Alıcısı mesajı almış bir uygulama onu bu yolla bir kez daha alabilir. İkisini de yalnızca `com.plyg.permission.AIRLINK_API` iznine sahip olanlar gönderebilir. Manifest'te hizmeti ya da bir alıcıyı tanımlayın. Ekler: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (gönderen) ve `com.plyg.airlink.extra.BODY` (JSON metni olarak gövde).
   - Android'de bir uygulama Konrul'u çağırmayı sürdürdükçe (45 saniye içinde) çalışıyor sayılır; örneğin `events`'te bekleyerek.
 - Hatalar: `not_paired`, `device_offline`, `app_missing` (orada yüklü değil), `not_running`, `too_big`, `timeout`.
 - Konrul bunlar için kullanıcıya bir şey sormaz. Bir cihazın mesajlarını kabul edip etmemeyi sormak alan uygulamanın işidir.
@@ -426,7 +428,7 @@ player.play()
 
 ## Sürümler
 
-`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`to` ile `files.copy` / `files.move`), `files.thumb.media` (videoların ve şarkıların `files.thumb`'ı). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
+`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri), `apps.local` (bu cihazın kendisine `apps.*`), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`to` ile `files.copy` / `files.move`), `files.thumb.media` (videoların ve şarkıların `files.thumb`'ı). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
 
 | Sürüm | Eklenenler |
 |---|---|

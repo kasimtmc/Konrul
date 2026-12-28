@@ -113,8 +113,11 @@ const METHODS: &[(&str, &CStr, &CStr)] = &[
     ("MainActivity", c"storageRoot", c"()Ljava/lang/String;"),
     ("MainActivity", c"plygroundAppInstalled", c"(Ljava/lang/String;)Z"),
     ("MainActivity", c"trashFile", c"(Ljava/lang/String;)Z"),
-    ("MainActivity", c"sendAppMessage", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z"),
+    ("MainActivity", c"sendAppMessage", c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
     ("MainActivity", c"uriReadable", c"(Ljava/lang/String;)Z"),
+    ("MainActivity", c"computerNetwork", c"()Ljava/lang/String;"),
+    ("MainActivity", c"joinComputerNetwork", c"(Ljava/lang/String;Ljava/lang/String;)V"),
+    ("MainActivity", c"leaveComputerNetwork", c"()V"),
 ];
 
 /// The classes and methods looked up (once a process; on the UI thread, a native call's `env`). A method missing

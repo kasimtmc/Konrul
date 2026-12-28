@@ -54,6 +54,8 @@ pub(crate) struct State {
 }
 
 thread_local! {
+    /// When the peer list was last looked at (the pump's two-second refresh).
+    static PEERS_LOOKED: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
     pub(crate) static STATE: State = State {
         ready: mutable_state_of(false),
         paused: mutable_state_of(false),
@@ -545,7 +547,9 @@ fn handle_op(s: &State, o: OpResult) {
         OpResult::CloudMounts => super::cloud::mounts_tick(),
         op @ (OpResult::DesktopStarted { .. } | OpResult::DesktopStopped { .. }) => super::desktop_share::op(s, op),
         OpResult::Joined { gateway, error } => super::phone_network::joined(gateway, error),
+        OpResult::NetworkOpened { ssid, password, error } => super::computer_network::opened(ssid, password, error),
         OpResult::Connected { error } => {
+            super::computer_network::connected(error.clone().map(|e| clean_error(&e)));
             super::phone_network::connected(error.map(|e| clean_error(&e)));
             s.refresh_peers();
         }
@@ -633,6 +637,17 @@ impl App {
         with(|s| super::phone_serve::update(s));
         super::remote_phone::tick();
         super::phone_hotspot::tick();
+        super::computer_network::tick();
+        // (the core tells devices found and lost on the network, not connections made or closed: a device reached
+        // only by its connection — mDNS quiet, as on a phone in the background, or over a phone's or computer's own
+        // network — would stay shown as it was; the list is looked at again every two seconds, set only if changed)
+        PEERS_LOOKED.with(|t| {
+            let now = now_ms();
+            if now - t.get() >= 2000 {
+                t.set(now);
+                with(|s| s.refresh_peers());
+            }
+        });
         #[cfg(target_os = "android")]
         super::transfer_notes::update();
         // (a computer's pairing QR code read by this phone's camera: paired by its address)

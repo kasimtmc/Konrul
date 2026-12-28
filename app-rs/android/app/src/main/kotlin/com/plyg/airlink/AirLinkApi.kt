@@ -134,8 +134,11 @@ object AirLinkApi {
      *  that takes ACTION_APP_MESSAGE (exported, behind com.plyg.permission.AIRLINK_API) is started as a foreground
      *  service first, the same extras on its intent: a broadcast's receiver can't start one on Android 12 and later
      *  (to play, say). If the app has none, or Android refuses, the broadcast goes instead. */
-    fun sendAppMessage(context: Context, app: String, device: String, from: String, body: String): Boolean {
-        if (!plygroundAppInstalled(context, app)) return false
+    /** How the message went: "service" (it came with the service's start), "broadcast" (it came with the broadcast,
+     *  which a phone may not deliver to an app that isn't running: the native side holds it for the app's first
+     *  connection too), "" (the app isn't installed). */
+    fun sendAppMessage(context: Context, app: String, device: String, from: String, body: String): String {
+        if (!plygroundAppInstalled(context, app)) return ""
         val pkg = "com.plyg.$app"
         fun message() = Intent(ACTION_APP_MESSAGE).setPackage(pkg)
             .putExtra(EXTRA_DEVICE, device).putExtra(EXTRA_APP, from).putExtra(EXTRA_BODY, body)
@@ -144,14 +147,14 @@ object AirLinkApi {
         if (service != null) {
             try {
                 context.startForegroundService(message().setClassName(pkg, service.name))
-                return true
+                return "service"
             } catch (_: Exception) {
                 // (ForegroundServiceStartNotAllowedException, SecurityException: the broadcast instead)
             }
         }
         val intent = message().addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES or Intent.FLAG_RECEIVER_FOREGROUND)
         context.sendBroadcast(intent, PERMISSION)
-        return true
+        return "broadcast"
     }
 
     // ---- Fling while a plyGround app is on screen ---------------------------------------------

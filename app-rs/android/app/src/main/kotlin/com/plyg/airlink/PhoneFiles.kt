@@ -93,8 +93,9 @@ object PhoneFiles {
                     "files.thumb_request" -> {
                         // A picture's, a video's frame or a song's cover; none: "no_thumb" (lasting, not asked again)
                         val path = request.getString("path")
-                        val out = JSONObject().put("path", path)
-                        val jpeg = fileThumb(File(path), request.optInt("size", THUMB).coerceIn(32, 1024))
+                        val size = request.optInt("size", THUMB).coerceIn(32, 1024)
+                        val out = JSONObject().put("path", path).put("size", size)  // (two sizes may be asked at once)
+                        val jpeg = fileThumb(File(path), size)
                         if (jpeg != null) out.put("jpeg", jpeg) else out.put("error", "no_thumb")
                         reply(peerId, "files.thumb", out)
                     }

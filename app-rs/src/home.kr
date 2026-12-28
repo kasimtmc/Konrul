@@ -157,7 +157,7 @@ fun Home() {
                 // (a phone reading a computer's pairing code: over the screen until it reads one, or is closed)
                 if (scanQr && app.ready()) {
                     QrScanner(
-                        onResult = { code -> if (app.openPairCode(code.text)) scanQr = false },
+                        onResult = { code -> if (app.openPairCode(code.text) || app.joinComputerNetworkQr(code.text)) scanQr = false },
                         onCancel = { scanQr = false },
                         modifier = Modifier.fillMaxSize(),
                         strings = if (app.englishUi()) QrScannerStrings.english() else QrScannerStrings.turkish(),

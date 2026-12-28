@@ -116,11 +116,13 @@ fun DeviceList(app: App, clipboard: ClipboardManager, onOpenSettings: () -> Unit
                 TextButton(onClick = { pairByAddress = true }) { Text(tr("Cihaz görünmüyor mu? IP adresiyle eşleştir")) }
             }
         }
-        // No network in common: the phone opens its own, a computer joins it.
+        // No network in common: the phone opens its own and a computer joins it, or the other way round.
         if (isDesktop()) {
             if (app.canJoinPhoneNetwork()) item { JoinPhoneNetworkCard(app) }
+            if (app.canOpenComputerNetwork()) item { ComputerNetworkCard(app) }
         } else {
             item { PhoneNetworkCard(app) }
+            item { JoinComputerNetworkCard(app) }
         }
     }
 
@@ -627,6 +629,89 @@ fun JoinPhoneNetworkCard(app: App) {
                         TextButton(onClick = { open = false; if (join.state == 4) app.leavePhoneNetwork() }) { Text(tr("Vazgeç")) }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(onClick = { app.joinPhoneNetwork(ssid.trim(), password) },
+                               enabled = ssid.isNotBlank() && password.length >= 8) { Text(tr("Katıl")) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// This computer's own Wi-Fi network (without internet) for a phone that shares none with it: its name,
+// password and Wi-Fi QR code for Konrul on the phone.
+@Kompozable
+fun ComputerNetworkCard(app: App) {
+    val net = app.computerNetwork()
+    if (net.state == 0 || net.state == 3) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (net.state == 3) {
+                Text(net.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                     modifier = Modifier.padding(horizontal = 12.dp))
+            }
+            TextButton(onClick = { app.openComputerNetwork() }) { Text(tr("Ortak ağ yok mu? Bu bilgisayarda Wi-Fi ağı aç")) }
+        }
+    } else if (net.state == 1) {
+        Hint(tr("Bilgisayarın Wi-Fi ağı açılıyor…"), loading = true)
+    } else {
+        OutlinedCard(modifier = Modifier.fillMaxWidth(), colors = glassCardColors()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Bilgisayarın Wi-Fi ağı açık"), style = MaterialTheme.typography.titleSmall)
+                Text(if (isLinux()) tr("Telefondaki Konrul'da kod okutma düğmesiyle bu kodu okutun ya da \"Bilgisayarın Wi-Fi ağına katıl\"a bu adı ve parolayı yazın. Bu ağda internet yok ve bilgisayarın Wi-Fi'ı bu sırada kendi ağından ayrılır; işiniz bitince kapatın.")
+                     else tr("Telefondaki Konrul'da kod okutma düğmesiyle bu kodu okutun ya da \"Bilgisayarın Wi-Fi ağına katıl\"a bu adı ve parolayı yazın. Bu ağda internet yok; işiniz bitince kapatın."),
+                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Ağ adı"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(net.ssid, style = MaterialTheme.typography.titleMedium)
+                Text(tr("Parola"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(net.password, style = MaterialTheme.typography.titleMedium)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    QrCodeImage(net.qr, 180)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Button(onClick = { app.closeComputerNetwork() }) { Text(tr("Ağı kapat")) }
+                }
+            }
+        }
+    }
+}
+
+// A phone joining a computer's own Wi-Fi network for Konrul alone (its internet stays on its own networks),
+// with the name and password the computer shows (or its QR code, read with the pairing code scanner).
+@Kompozable
+fun JoinComputerNetworkCard(app: App) {
+    val join = app.computerJoin()
+    var open by remember { mutableStateOf(false) }
+    var ssid by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    if (!open && join.state == 0) {
+        TextButton(onClick = { open = true }) { Text(tr("Bilgisayarın Wi-Fi ağına katıl")) }
+    } else {
+        OutlinedCard(modifier = Modifier.fillMaxWidth(), colors = glassCardColors()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Bilgisayarın Wi-Fi ağına katıl"), style = MaterialTheme.typography.titleSmall)
+                if (join.state == 1) {
+                    Hint(tr("Ağa katılınıyor…"), loading = true)
+                } else if (join.state == 2) {
+                    Hint(tr("Bilgisayara bağlanılıyor…"), loading = true)
+                } else if (join.state == 3) {
+                    Text(tr("Konrul bilgisayarın ağına bağlı; telefonun interneti kendi ağında kalır. İşiniz bitince ağdan ayrılın."),
+                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Button(onClick = { app.leaveComputerNetwork(); open = false }) { Text(tr("Ağdan ayrıl")) }
+                    }
+                } else {
+                    Text(tr("Bilgisayardaki Konrul'da \"Bu bilgisayarda Wi-Fi ağı aç\"ı seçin; gösterilen kodu kod okutma düğmesiyle okutun ya da adı ve parolayı buraya yazın."),
+                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (join.state == 4) {
+                        Text(join.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    OutlinedTextField(value = ssid, onValueChange = { ssid = it }, singleLine = true,
+                                      label = { Text(tr("Ağ adı")) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true,
+                                      label = { Text(tr("Parola")) }, modifier = Modifier.fillMaxWidth())
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { open = false; if (join.state == 4) app.leaveComputerNetwork() }) { Text(tr("Vazgeç")) }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(onClick = { app.joinComputerNetwork(ssid.trim(), password) },
                                enabled = ssid.isNotBlank() && password.length >= 8) { Text(tr("Katıl")) }
                     }
                 }

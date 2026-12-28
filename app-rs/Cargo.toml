@@ -8,7 +8,9 @@ license-file = "../LICENSE"
 publish = false
 
 [dependencies]
-kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features = ["material3", "icons-filled", "icons-outlined", "tray", "coil", "filekit", "material3-adaptive", "qr", "single-instance", "wallpaper-color-scheme", "audio", "preview"] }
+# KompozR from stage 20 (its media transformer, the frame decoder's seek modes) until that stage is on main and tagged;
+# all three KompozR lines name the same revision.
+kompoz = { git = "https://github.com/kasimtmc/KompozR", rev = "414882c57aac7e55104f7dbad432ee57dcda4adc", features = ["material3", "icons-filled", "icons-outlined", "tray", "coil", "filekit", "material3-adaptive", "qr", "single-instance", "wallpaper-color-scheme", "audio", "preview"] }
 airlink-core = { path = "../core/airlink-core" }
 airlink-update = { path = "../core/airlink-update" }
 airlink-remote = { path = "../core/airlink-remote" }
@@ -17,6 +19,8 @@ anyhow = { workspace = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
 libc = "0.2"
+# (this computer's own Wi-Fi network: its name and password made up)
+rand = "0.9"
 # A phone's screen, H.264 (as airlink-capi decodes it for the C++ app).
 openh264 = "0.9.9"
 
@@ -31,11 +35,11 @@ airlink-desktop = { path = "../core/airlink-desktop" }
 airlink-cloud = { path = "../core/airlink-cloud" }
 airlink-mount = { path = "../core/airlink-mount" }
 # A computer's videos' pictures for a paired device (model/serve_files.rs: load_video_thumbnail).
-kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features = ["media"] }
+kompoz = { git = "https://github.com/kasimtmc/KompozR", rev = "414882c57aac7e55104f7dbad432ee57dcda4adc", features = ["media"] }
 
 [build-dependencies]
 # (Windows' resources: the icon, the manifest, the version information; the crate without its platforms)
-kompoz-platform = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", default-features = false }
+kompoz-platform = { git = "https://github.com/kasimtmc/KompozR", rev = "414882c57aac7e55104f7dbad432ee57dcda4adc", default-features = false }
 
 [package.metadata.kompoz]
 name = "Konrul"
@@ -52,4 +56,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 # (the computer's sound while its screen is shared: WASAPI's loopback)
 windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com",
     # (Windows' share sheet: the sparse package's share target, its files)
-    "ApplicationModel_Activation", "ApplicationModel_DataTransfer_ShareTarget", "Storage", "Foundation_Collections"] }
+    "ApplicationModel_Activation", "ApplicationModel_DataTransfer_ShareTarget", "Storage", "Foundation_Collections",
+    # (this computer's own Wi-Fi network: Wi-Fi Direct's legacy access point)
+    "Devices_WiFiDirect", "Security_Credentials"] }

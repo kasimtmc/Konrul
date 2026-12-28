@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 pub const API_VERSION: i64 = 6;
 /// What this Konrul's API can do beyond its version (hello's and status's "features").
-const FEATURES: [&str; 5] = ["apps.relay", "files.search", "files.stream.preview", "files.relay", "files.thumb.media"];
+const FEATURES: [&str; 6] = ["apps.relay", "apps.local", "files.search", "files.stream.preview", "files.relay", "files.thumb.media"];
 /// An app's question among the prompts (its request id has this bit).
 pub const APP_PROMPT_BIT: u64 = 1 << 62;
 
@@ -89,6 +89,8 @@ struct Ask {
     /// files.list's page: from `offset`, at most `limit` entries (0: all).
     offset: usize,
     limit: usize,
+    /// files.thumb's size: its answer is matched by path and size (two sizes of one picture may be asked at once).
+    size: i64,
 }
 
 struct Pull {
@@ -1050,7 +1052,7 @@ fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
             let mut a = a.borrow_mut();
             a.next_req += 1;
             let req = a.next_req;
-            a.asks.insert(req, Ask { waiter: None, connection, id: id.clone(), peer: peer.clone(), method, path, at: now_ms(), offset, limit });
+            a.asks.insert(req, Ask { waiter: None, connection, id: id.clone(), peer: peer.clone(), method, path, at: now_ms(), offset, limit, size: params["size"].as_i64().unwrap_or(256).clamp(32, 1024) });
             req
         });
         body["req"] = req.into();
@@ -1267,7 +1269,14 @@ pub(super) fn answer(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
     let ask = API.with(|a| {
         let mut a = a.borrow_mut();
         let key = if kind == "files.thumb" {
-            a.asks.iter().find(|(_, q)| q.peer == peer_id && q.method == "files.thumb" && body["path"].as_str() == Some(q.path.as_str())).map(|(k, _)| *k)
+            // (by path, and by size where the answer tells it: an older device's doesn't)
+            let size = body["size"].as_i64();
+            a.asks
+                .iter()
+                .filter(|(_, q)| q.peer == peer_id && q.method == "files.thumb" && body["path"].as_str() == Some(q.path.as_str()))
+                .filter(|(_, q)| size.is_none_or(|n| n == q.size))
+                .min_by_key(|(k, _)| **k)
+                .map(|(k, _)| *k)
         } else {
             body["req"].as_i64().filter(|r| a.asks.get(r).is_some_and(|q| q.peer == peer_id))
         };
@@ -1396,7 +1405,7 @@ pub(super) fn stream_read(s: &State, device: String, path: String, offset: i64, 
         let mut a = a.borrow_mut();
         a.next_req += 1;
         let req = a.next_req;
-        a.asks.insert(req, Ask { waiter: Some(reply), connection: 0, id: Value::Null, peer: device.clone(), method: "stream".into(), path: path.clone(), at: now_ms(), offset: 0, limit: 0 });
+        a.asks.insert(req, Ask { waiter: Some(reply), connection: 0, id: Value::Null, peer: device.clone(), method: "stream".into(), path: path.clone(), at: now_ms(), offset: 0, limit: 0, size: 0 });
         req
     });
     core_link::send_app_message(device, "files.read", json!({ "path": path, "offset": offset, "length": length, "req": req }));
@@ -1412,7 +1421,7 @@ pub(super) fn preview_read(s: &State, device: String, path: String, sid: String,
         let mut a = a.borrow_mut();
         a.next_req += 1;
         let req = a.next_req;
-        a.asks.insert(req, Ask { waiter: Some(reply), connection: 0, id: Value::Null, peer: device.clone(), method: "preview".into(), path: path.clone(), at: now_ms(), offset: 0, limit: 0 });
+        a.asks.insert(req, Ask { waiter: Some(reply), connection: 0, id: Value::Null, peer: device.clone(), method: "preview".into(), path: path.clone(), at: now_ms(), offset: 0, limit: 0, size: 0 });
         req
     });
     core_link::send_app_message(device, "files.preview_read", json!({ "path": path, "sid": sid, "start_ms": start_ms, "req": req }));

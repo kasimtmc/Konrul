@@ -60,6 +60,7 @@ val answer = call("""{"id":1,"method":"hello","params":{"name":"My App","scopes"
   `<queries><provider android:authorities="com.plyg.airlink.api" /></queries>`
 - `call` returns a Bundle; its `"response"` is the answer line. If Konrul isn't installed, `call` throws `IllegalArgumentException` (an unknown provider).
 - The call blocks until the answer comes, at most 25 seconds. Never make it on the UI thread.
+- Give every request its own `id`. All of an app's calls are one connection to Konrul and answers are matched to requests by `id`, so two requests in flight with the same `id` (a read, a thumbnail and `devices` from different threads, say) can get each other's answers. Check that the answer's `id` is your request's.
 - Events aren't pushed. Ask for them in a loop on a worker thread:
   - Send `{"id": …, "method": "events", "params": {"wait_ms": 20000}}`.
   - It returns `"result": [<event>, …]`: everything since your last call. It waits up to `wait_ms` for at least one.
@@ -335,9 +336,10 @@ The app there gets an `apps.message` event on every connection it has (no `subsc
 {"event": "apps.message", "device": "<sender's device id>", "app": "tini", "body": {"tini": 1, "play": "…"}}
 ```
 
+- `device` may be this device itself (its own id, or `""`): the app on this device gets the message, opened the same way; `apps.has` answers for this device. `apps.message`'s `device` is then this device's id.
 - If the app isn't running there, `apps.send` answers `not_running`, unless `open` is true: then Konrul starts it.
   - On a computer, Konrul starts the program where it last saw it connect (or `<app>` / `plyground-<app>` on `PATH`, or its Flatpak) and keeps the message 15 s for it. It arrives as soon as the app makes its first request.
-  - On Android, Konrul starts the app's exported service that takes the action `com.plyg.airlink.action.APP_MESSAGE` behind `com.plyg.permission.AIRLINK_API`, as a foreground service (the app must call `startForeground` within a few seconds). It does so with `open` even while the app runs, since an app in the background can't start its own foreground service and Android mutes its sound without one; the message then comes only with that start, not as an event too. An app with no such service, or one Android won't start, gets an explicit broadcast with the same action instead, which starts its process. Only holders of `com.plyg.permission.AIRLINK_API` can send either. Declare the service or a receiver for it in the manifest. Extras: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (the sender) and `com.plyg.airlink.extra.BODY` (the body as JSON text).
+  - On Android, Konrul starts the app's exported service that takes the action `com.plyg.airlink.action.APP_MESSAGE` behind `com.plyg.permission.AIRLINK_API`, as a foreground service (the app must call `startForeground` within a few seconds). It does so with `open` even while the app runs, since an app in the background can't start its own foreground service and Android mutes its sound without one; the message then comes only with that start, not as an event too. An app with no such service, or one Android won't start, gets an explicit broadcast with the same action instead, which starts its process. Some phones (Xiaomi's) don't start an app that isn't running for a broadcast; so when the app isn't connected, the message is also kept 15 s and comes as an `apps.message` event on its first connection (opened by the user or by the sending app). An app whose receiver did get it may get it once more that way. Only holders of `com.plyg.permission.AIRLINK_API` can send either. Declare the service or a receiver for it in the manifest. Extras: `com.plyg.airlink.extra.DEVICE`, `com.plyg.airlink.extra.APP` (the sender) and `com.plyg.airlink.extra.BODY` (the body as JSON text).
   - On Android, an app counts as running while it keeps calling Konrul (within 45 s), for example by waiting on `events`.
 - Errors: `not_paired`, `device_offline`, `app_missing` (not installed there), `not_running`, `too_big`, `timeout`.
 - Konrul asks the user nothing for these. Asking whether to accept a device's messages is up to the receiving app.
@@ -425,7 +427,7 @@ player.play()
 
 ## Versions
 
-`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`files.copy` / `files.move` with `to`), `files.thumb.media` (`files.thumb` of videos and songs). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
+`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods), `apps.local` (`apps.*` to this device itself), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`files.copy` / `files.move` with `to`), `files.thumb.media` (`files.thumb` of videos and songs). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
 
 | Version | Added |
 |---|---|

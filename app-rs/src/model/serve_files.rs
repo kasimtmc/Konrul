@@ -617,7 +617,7 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
             // A small picture of a picture, a video's frame (a second in), or a song's cover; "" when there is none.
             let path = str_of(&body["path"]);
             let size = body["size"].as_i64().unwrap_or(256).clamp(32, 1024) as i32;
-            let key = json!({ "path": path });
+            let key = json!({ "path": path, "size": size });
             if let Some(full) = in_storage(&path).filter(|f| f.is_file()) {
                 let name = full.file_name().unwrap_or_default().to_string_lossy().to_string();
                 if is_picture(&name) {
