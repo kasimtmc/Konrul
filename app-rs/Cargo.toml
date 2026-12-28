@@ -8,9 +8,9 @@ license-file = "../LICENSE"
 publish = false
 
 [dependencies]
-# KompozR from stage 20 (its media transformer, the frame decoder's seek modes) until that stage is on main and tagged;
-# all three KompozR lines name the same revision.
-kompoz = { git = "https://github.com/kasimtmc/KompozR", rev = "414882c57aac7e55104f7dbad432ee57dcda4adc", features = ["material3", "icons-filled", "icons-outlined", "tray", "coil", "filekit", "material3-adaptive", "qr", "single-instance", "wallpaper-color-scheme", "audio", "preview"] }
+# KompozR 0.5.0 (stage 20: its media transformer, the frame decoder's seek modes); all three KompozR lines name the
+# same tag.
+kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.5.0", features = ["material3", "icons-filled", "icons-outlined", "tray", "coil", "filekit", "material3-adaptive", "qr", "single-instance", "wallpaper-color-scheme", "audio", "preview"] }
 airlink-core = { path = "../core/airlink-core" }
 airlink-update = { path = "../core/airlink-update" }
 airlink-remote = { path = "../core/airlink-remote" }
@@ -35,11 +35,11 @@ airlink-desktop = { path = "../core/airlink-desktop" }
 airlink-cloud = { path = "../core/airlink-cloud" }
 airlink-mount = { path = "../core/airlink-mount" }
 # A computer's videos' pictures for a paired device (model/serve_files.rs: load_video_thumbnail).
-kompoz = { git = "https://github.com/kasimtmc/KompozR", rev = "414882c57aac7e55104f7dbad432ee57dcda4adc", features = ["media"] }
+kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.5.0", features = ["media"] }
 
 [build-dependencies]
 # (Windows' resources: the icon, the manifest, the version information; the crate without its platforms)
-kompoz-platform = { git = "https://github.com/kasimtmc/KompozR", rev = "414882c57aac7e55104f7dbad432ee57dcda4adc", default-features = false }
+kompoz-platform = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.5.0", default-features = false }
 
 [package.metadata.kompoz]
 name = "Konrul"
