@@ -39,7 +39,8 @@ fun AppsScreen(app: App) {
 
 @Kompozable
 fun AppGrid(app: App, apps: List<PhoneApp>) {
-    var query by remember { mutableStateOf("") }
+    val queryField = rememberTextFieldState()
+    val query = queryField.text.toString()
     if (apps.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Hint(if (app.phoneAppsLoading()) tr("Uygulamalar telefondan alınıyor…") else tr("Uygulama yok."), loading = app.phoneAppsLoading())
@@ -48,7 +49,7 @@ fun AppGrid(app: App, apps: List<PhoneApp>) {
         val shown: List<PhoneApp> = apps.filter { query.isEmpty() || matchesQuery(it.label, query) }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text(tr("Uygulama ara")) },
+                OutlinedTextField(state = queryField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Uygulama ara")) },
                                   modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.width(8.dp))
                 Tip(tr("Yenile")) { IconButton(onClick = { app.requestPhoneApps() }) { Icon(CoolIcons.Refresh, contentDescription = tr("Yenile")) } }

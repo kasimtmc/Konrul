@@ -269,7 +269,8 @@ fun CallsScreen(app: App) {
             info.visibleItemsInfo.isNotEmpty() && info.visibleItemsInfo.last().index >= info.totalItemsCount - 4
         }
     }
-    var number by remember { mutableStateOf("") }
+    val numberField = rememberTextFieldState()
+    val number = numberField.text.toString()
     LaunchedEffect(phone) {
         if (phone.isNotEmpty()) app.requestCallLog()
     }
@@ -283,7 +284,7 @@ fun CallsScreen(app: App) {
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = number, onValueChange = { number = it }, singleLine = true, label = { Text(tr("Numara")) },
+                OutlinedTextField(state = numberField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Numara")) },
                                   modifier = Modifier.weight(1f))
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = { app.dial(number) }, enabled = number.isNotBlank()) { Text(tr("Telefondan ara")) }
@@ -311,7 +312,8 @@ fun CallsScreen(app: App) {
 @Kompozable
 fun ContactsScreen(app: App) {
     val phone = app.smsPhone()
-    var query by remember { mutableStateOf("") }
+    val queryField = rememberTextFieldState()
+    val query = queryField.text.toString()
     val list = rememberLazyListState()
     LaunchedEffect(phone + "|" + query) {
         if (phone.isNotEmpty()) {
@@ -338,7 +340,7 @@ fun ContactsScreen(app: App) {
             if (nearEnd && !loading && app.phoneContactsHasMore()) app.loadMoreContacts()
         }
         Column(modifier = Modifier.fillMaxSize()) {
-            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text(tr("Rehberde ara")) },
+            OutlinedTextField(state = queryField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Rehberde ara")) },
                               modifier = Modifier.fillMaxWidth().padding(12.dp))
             if (error.isNotEmpty()) {
                 Column(modifier = Modifier.padding(16.dp)) {

@@ -21,8 +21,10 @@ fun DeviceList(app: App, clipboard: ClipboardManager, onOpenSettings: () -> Unit
     var forgetting by remember { mutableStateOf("") }
     var settingsFor by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<PhoneNotification?>(null) }
-    var replyText by remember { mutableStateOf("") }
-    var manualAddress by remember { mutableStateOf("") }
+    val replyTextField = rememberTextFieldState()
+    val replyText = replyTextField.text.toString()
+    val manualAddressField = rememberTextFieldState()
+    val manualAddress = manualAddressField.text.toString()
     var pairByAddress by remember { mutableStateOf(false) }
     var allTransfers by remember { mutableStateOf(false) }
     var activityTab by remember { mutableStateOf(0) }  // 0 transfers, 1 notifications
@@ -105,7 +107,7 @@ fun DeviceList(app: App, clipboard: ClipboardManager, onOpenSettings: () -> Unit
                         Text(tr("Ağ keşfi çalışmıyorsa diğer cihazın IP adresini yazın. Varsayılan bağlantı noktası 47820."),
                              style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = manualAddress, onValueChange = { manualAddress = it }, singleLine = true,
+                            OutlinedTextField(state = manualAddressField, lineLimits = TextFieldLineLimits.SingleLine,
                                               label = { Text(tr("IP adresi veya IP:port")) }, modifier = Modifier.weight(1f))
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(onClick = { app.pairAddress(manualAddress) }, enabled = manualAddress.isNotBlank()) { Text(tr("Eşleştir")) }
@@ -129,18 +131,18 @@ fun DeviceList(app: App, clipboard: ClipboardManager, onOpenSettings: () -> Unit
     val reply = replyTo
     if (reply != null) {
         AlertDialog(
-            onDismissRequest = { replyTo = null; replyText = "" },
+            onDismissRequest = { replyTo = null; replyTextField.clearText() },
             title = { Text(trf("{} yanıtla", reply.title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(reply.text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    OutlinedTextField(value = replyText, onValueChange = { replyText = it }, modifier = Modifier.fillMaxWidth(), label = { Text(tr("Yanıt")) })
+                    OutlinedTextField(state = replyTextField, modifier = Modifier.fillMaxWidth(), label = { Text(tr("Yanıt")) })
                 }
             },
             confirmButton = {
-                TextButton(onClick = { app.replyPhoneNotification(reply, replyText); replyTo = null; replyText = "" }) { Text(tr("Gönder")) }
+                TextButton(onClick = { app.replyPhoneNotification(reply, replyText); replyTo = null; replyTextField.clearText() }) { Text(tr("Gönder")) }
             },
-            dismissButton = { TextButton(onClick = { replyTo = null; replyText = "" }) { Text(tr("Vazgeç")) } },
+            dismissButton = { TextButton(onClick = { replyTo = null; replyTextField.clearText() }) { Text(tr("Vazgeç")) } },
         )
     }
 
@@ -597,8 +599,10 @@ fun PhoneNetworkCard(app: App) {
 fun JoinPhoneNetworkCard(app: App) {
     val join = app.joinNetwork()
     var open by remember { mutableStateOf(false) }
-    var ssid by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val ssidField = rememberTextFieldState()
+    val ssid = ssidField.text.toString()
+    val passwordField = rememberTextFieldState()
+    val password = passwordField.text.toString()
     if (!open && join.state == 0) {
         TextButton(onClick = { open = true }) { Text(tr("Ortak ağ yok mu? Telefonun Wi-Fi ağına katıl")) }
     } else {
@@ -621,9 +625,9 @@ fun JoinPhoneNetworkCard(app: App) {
                     if (join.state == 4) {
                         Text(join.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
-                    OutlinedTextField(value = ssid, onValueChange = { ssid = it }, singleLine = true,
+                    OutlinedTextField(state = ssidField, lineLimits = TextFieldLineLimits.SingleLine,
                                       label = { Text(tr("Ağ adı")) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true,
+                    OutlinedTextField(state = passwordField, lineLimits = TextFieldLineLimits.SingleLine,
                                       label = { Text(tr("Parola")) }, modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { open = false; if (join.state == 4) app.leavePhoneNetwork() }) { Text(tr("Vazgeç")) }
@@ -680,8 +684,10 @@ fun ComputerNetworkCard(app: App) {
 fun JoinComputerNetworkCard(app: App) {
     val join = app.computerJoin()
     var open by remember { mutableStateOf(false) }
-    var ssid by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val ssidField = rememberTextFieldState()
+    val ssid = ssidField.text.toString()
+    val passwordField = rememberTextFieldState()
+    val password = passwordField.text.toString()
     if (!open && join.state == 0) {
         TextButton(onClick = { open = true }) { Text(tr("Bilgisayarın Wi-Fi ağına katıl")) }
     } else {
@@ -704,9 +710,9 @@ fun JoinComputerNetworkCard(app: App) {
                     if (join.state == 4) {
                         Text(join.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
-                    OutlinedTextField(value = ssid, onValueChange = { ssid = it }, singleLine = true,
+                    OutlinedTextField(state = ssidField, lineLimits = TextFieldLineLimits.SingleLine,
                                       label = { Text(tr("Ağ adı")) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = password, onValueChange = { password = it }, singleLine = true,
+                    OutlinedTextField(state = passwordField, lineLimits = TextFieldLineLimits.SingleLine,
                                       label = { Text(tr("Parola")) }, modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { open = false; if (join.state == 4) app.leaveComputerNetwork() }) { Text(tr("Vazgeç")) }

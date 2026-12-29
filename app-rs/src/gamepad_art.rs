@@ -100,7 +100,7 @@ fn blob(rnd: &mut Random, cx: f32, cy: f32, r: f32) -> Path {
     const N: usize = 9;
     let (mut xs, mut ys) = ([0f32; N], [0f32; N]);
     for i in 0..N {
-        let a = i as f32 / N as f32 * 6.2831853;
+        let a = i as f32 / N as f32 * std::f32::consts::TAU;
         let rr = r * rnd.between(0.7, 1.25);
         xs[i] = cx + a.cos() * rr;
         ys[i] = cy + a.sin() * rr;
@@ -307,7 +307,7 @@ fn paint(theme: &GameTheme, w: f32, h: f32) -> Vec<ArtStroke> {
                 let alpha = rnd.between(0.6, 0.9);
                 fill(&mut out, shape, col, alpha, 0.0);
                 for _ in 0..7 {
-                    let (a, dist) = (rnd.between(0.0, 6.28), r * rnd.between(1.2, 2.2));
+                    let (a, dist) = (rnd.between(0.0, std::f32::consts::TAU), r * rnd.between(1.2, 2.2));
                     let dot = rnd.between(2.0, 8.0);
                     fill(&mut out, circle(x + a.cos() * dist, y + a.sin() * dist, dot), col, 0.85, 0.0);
                 }

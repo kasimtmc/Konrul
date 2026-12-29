@@ -67,6 +67,8 @@ pub(super) fn update(s: &State) {
 
 /// A paired computer's ask of this phone; false if it isn't one (or this is a computer).
 pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool {
+    #[cfg(not(target_os = "android"))]
+    let _ = body;
     if crate::is_desktop() || !(is_phone_request(kind) || kind == "notification.dismiss" || kind == "notification.reply") {
         return false;
     }

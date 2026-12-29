@@ -121,9 +121,12 @@ fun CloudFiles(app: App, drives: Drives, account: CloudAccount) {
     val view = drives.view(account.id)
     val grid = drives.layout() == CloudLayout.Grid
     val jobs = drives.jobs().filter { it.accountId == account.id }
-    var query by remember(account.id) { mutableStateOf("") }
+    val queryField = rememberTextFieldState()
+    LaunchedEffect(account.id) { queryField.clearText() }   // (each drive its own search)
+    val query = queryField.text.toString()
     var newFolder by remember { mutableStateOf(false) }
-    var folderName by remember { mutableStateOf("") }
+    val folderNameField = rememberTextFieldState()
+    val folderName = folderNameField.text.toString()
     var dragging by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val drop = Modifier.dragAndDropTarget(
@@ -144,13 +147,13 @@ fun CloudFiles(app: App, drives: Drives, account: CloudAccount) {
     Column(modifier = drop.fillMaxSize().background(if (dragging) cs.secondaryContainer else cs.surface)) {
         Column(modifier = Modifier.fillMaxWidth().wrapContentWidth().widthIn(0.dp, 1100.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text(tr("Sürücüde ara")) },
-                                  modifier = Modifier.weight(1f), keyboardActions = KeyboardActions(onDone = { drives.search(account.id, query.trim()) }),
+                OutlinedTextField(state = queryField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Sürücüde ara")) },
+                                  modifier = Modifier.weight(1f), onKeyboardAction = { _ -> drives.search(account.id, query.trim()) },
                                   leadingIcon = { Icon(CoolIcons.Search, contentDescription = null) },
                                   trailingIcon = {
                                       if (query.isNotEmpty() || view.search.isNotEmpty()) {
                                           Tip(tr("Aramayı temizle")) { IconButton(onClick = {
-                                              query = ""
+                                              queryField.clearText()
                                               drives.search(account.id, "")
                                           }) { Icon(CoolIcons.Close, contentDescription = tr("Aramayı temizle")) } }
                                       }
@@ -162,7 +165,7 @@ fun CloudFiles(app: App, drives: Drives, account: CloudAccount) {
                     Text(tr("Yükle"))
                 }
                 Tip(tr("Yeni klasör")) { IconButton(onClick = {
-                    folderName = ""
+                    folderNameField.clearText()
                     newFolder = true
                 }) { Icon(AppIcons.CreateNewFolder, contentDescription = tr("Yeni klasör")) } }
                 Tip(if (grid) tr("Liste görünümü") else tr("Izgara görünümü")) { IconButton(onClick = { drives.setLayout(if (grid) CloudLayout.List else CloudLayout.Grid) }) {
@@ -245,12 +248,12 @@ fun CloudFiles(app: App, drives: Drives, account: CloudAccount) {
             onDismissRequest = { newFolder = false },
             title = { Text(tr("Yeni klasör")) },
             text = {
-                OutlinedTextField(value = folderName, onValueChange = { folderName = it }, singleLine = true, label = { Text(tr("Klasör adı")) },
+                OutlinedTextField(state = folderNameField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Klasör adı")) },
                                   modifier = Modifier.fillMaxWidth(),
-                                  keyboardActions = KeyboardActions(onDone = {
+                                  onKeyboardAction = { _ ->
                                       newFolder = false
                                       drives.createFolder(account.id, folderName.trim())
-                                  }))
+                                  })
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -429,7 +432,8 @@ fun CloudEntryTile(app: App, drives: Drives, account: CloudAccount, e: CloudEntr
 fun CloudEntryMenu(app: App, drives: Drives, account: CloudAccount, e: CloudEntry, full: Boolean) {
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
+    val newNameField = rememberTextFieldState()
+    val newName = newNameField.text.toString()
     var confirmDelete by remember { mutableStateOf(false) }
     val targets = app.pairedPeers().filter { it.online }
     Box {
@@ -454,7 +458,7 @@ fun CloudEntryMenu(app: App, drives: Drives, account: CloudAccount, e: CloudEntr
             DropdownMenuItem(text = { Text(tr("Yeniden adlandır")) },
                              onClick = {
                                  menu = false
-                                 newName = e.name
+                                 newNameField.setTextAndPlaceCursorAtEnd(e.name)
                                  renaming = true
                              },
                              leadingIcon = { Icon(CoolIcons.Edit, contentDescription = null) })
@@ -471,12 +475,12 @@ fun CloudEntryMenu(app: App, drives: Drives, account: CloudAccount, e: CloudEntr
             onDismissRequest = { renaming = false },
             title = { Text(tr("Yeniden adlandır")) },
             text = {
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true, label = { Text(tr("Yeni ad")) },
+                OutlinedTextField(state = newNameField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Yeni ad")) },
                                   modifier = Modifier.fillMaxWidth(),
-                                  keyboardActions = KeyboardActions(onDone = {
+                                  onKeyboardAction = { _ ->
                                       renaming = false
                                       drives.rename(account.id, e, newName.trim())
-                                  }))
+                                  })
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -57,7 +57,7 @@ fun Home() {
     // A call in progress fills a computer's window until it is made small (its bar on top then).
     val callOpen = desktop && activeCall != null && minimizedCall != activeCall.since
     // A phone's tabs: the suite's bar (or a rail where the screen is wide); none until the core is up.
-    val navType = if (desktop || !app.ready()) NavigationSuiteType.None else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
+    val navType = if (desktop || !app.ready()) NavigationSuiteType.None else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())
 
     // Received files and text notify only while Konrul's window isn't the focused one.
     val focused = LocalWindowInfo.current.isWindowFocused

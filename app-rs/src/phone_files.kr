@@ -130,7 +130,8 @@ fun DeviceFiles(app: App) {
     var hidden by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(listOf<String>()) }
     var newFolder by remember { mutableStateOf(false) }
-    var folderName by remember { mutableStateOf("") }
+    val folderNameField = rememberTextFieldState()
+    val folderName = folderNameField.text.toString()
     var confirmDelete by remember { mutableStateOf(listOf<String>()) }
     var dragging by remember { mutableStateOf(false) }
     // This folder kept the same as one chosen on the computer.
@@ -210,7 +211,7 @@ fun DeviceFiles(app: App) {
                     }
                     Tip(tr("Yükle")) { IconButton(onClick = { scope.launch { pickAndUploadToPhone(app) } }) { Icon(AppIcons.Upload, contentDescription = tr("Yükle")) } }
                     Tip(tr("Yeni klasör")) { IconButton(onClick = {
-                        folderName = ""
+                        folderNameField.clearText()
                         newFolder = true
                     }) { Icon(AppIcons.CreateNewFolder, contentDescription = tr("Yeni klasör")) } }
                     if (isPhone) {
@@ -259,12 +260,12 @@ fun DeviceFiles(app: App) {
             onDismissRequest = { newFolder = false },
             title = { Text(tr("Yeni klasör")) },
             text = {
-                OutlinedTextField(value = folderName, onValueChange = { folderName = it }, singleLine = true, label = { Text(tr("Klasör adı")) },
+                OutlinedTextField(state = folderNameField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Klasör adı")) },
                                   modifier = Modifier.fillMaxWidth(),
-                                  keyboardActions = KeyboardActions(onDone = {
+                                  onKeyboardAction = { _ ->
                                       newFolder = false
                                       if (folderName.isNotBlank()) app.makePhoneFolder(folderName.trim())
-                                  }))
+                                  })
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -365,7 +366,8 @@ fun PhoneEntryTile(app: App, e: PhoneEntry, selected: Boolean, onOpen: () -> Uni
 fun PhoneEntryMenu(app: App, e: PhoneEntry, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
+    val newNameField = rememberTextFieldState()
+    val newName = newNameField.text.toString()
     Box {
         Tip(tr("Diğer")) { IconButton(onClick = { menu = true }) { Icon(CoolIcons.MoreVert, contentDescription = tr("Diğer")) } }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -390,7 +392,7 @@ fun PhoneEntryMenu(app: App, e: PhoneEntry, onDelete: () -> Unit) {
             DropdownMenuItem(text = { Text(tr("Yeniden adlandır")) },
                              onClick = {
                                  menu = false
-                                 newName = e.name
+                                 newNameField.setTextAndPlaceCursorAtEnd(e.name)
                                  renaming = true
                              },
                              leadingIcon = { Icon(CoolIcons.Edit, contentDescription = null) })
@@ -407,12 +409,12 @@ fun PhoneEntryMenu(app: App, e: PhoneEntry, onDelete: () -> Unit) {
             onDismissRequest = { renaming = false },
             title = { Text(tr("Yeniden adlandır")) },
             text = {
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true, label = { Text(tr("Yeni ad")) },
+                OutlinedTextField(state = newNameField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Yeni ad")) },
                                   modifier = Modifier.fillMaxWidth(),
-                                  keyboardActions = KeyboardActions(onDone = {
+                                  onKeyboardAction = { _ ->
                                       renaming = false
                                       if (newName.isNotBlank() && newName != e.name) app.renamePhoneFile(e.path, newName.trim())
-                                  }))
+                                  })
             },
             confirmButton = {
                 TextButton(onClick = {
