@@ -46,6 +46,8 @@ name = "Konrul"
 id = "com.plyg.AirLink"
 summary = "Files, clipboard and more between your devices"
 categories = ["Network", "FileTransfer"]
+# (the icon Konrul's own Linux release installs, scripts/release/package-linux.sh)
+icons = ["../packaging/linux/airlink.png"]
 
 [target.'cfg(windows)'.dependencies]
 # (Konrul's global shortcuts: RegisterHotKey on a thread of its own)
