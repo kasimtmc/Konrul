@@ -392,6 +392,8 @@ fn load_whats_new() {
     } else {
         version_parts(&seen) < version_parts(&release_version())
     };
+    // (nothing new to say, an update from 0.6.1 to 0.6.2: no empty card)
+    let show = show && !whats_new_items().is_empty();
     SETTINGS.with(|s| s.whats_new.set(show));
 }
 
@@ -406,7 +408,7 @@ impl App {
 }
 
 /// The version What's new's lines are of: shown only in it.
-const WHATS_NEW_VERSION: &str = "0.6.1";
+const WHATS_NEW_VERSION: &str = "0.6.2";
 
 #[derive(Clone, Debug, Default, PartialEq, KotlinProperties)]
 pub struct WhatsNewItem {
@@ -421,8 +423,12 @@ pub fn whats_new_items() -> Vec<WhatsNewItem> {
         return Vec::new();
     }
     let item = |title: String, text: String| WhatsNewItem { title, text };
-    let mut items = vec![item(tr("Tema"), tr("Ayarlar'da açık, koyu ya da sistemin teması seçiliyor; sistem renkleri duvar kağıdından geliyor. Panel artık koyu masaüstünde açık kalmıyor."))];
+    let mut items = Vec::new();
     let seen = SEEN_BEFORE.with(|s| s.borrow().clone());
+    // (an update from before 0.6.1: its theme)
+    if whats_new_forced() || seen.is_empty() || version_parts(&seen) < version_parts("0.6.1") {
+        items.push(item(tr("Tema"), tr("Ayarlar'da açık, koyu ya da sistemin teması seçiliyor; sistem renkleri duvar kağıdından geliyor. Panel artık koyu masaüstünde açık kalmıyor.")));
+    }
     // (an update from before 0.6.0: its lines too)
     if whats_new_forced() || seen.is_empty() || version_parts(&seen) < version_parts("0.6.0") {
         items.push(item(tr("Yeni temel: KompozR"), tr("Konrul artık KompozR ile yapılıyor (Rust için bildirimsel, çapraz platform arayüz ve uygulama çatısı). Eşleştirmeleriniz ve ayarlarınız olduğu gibi duruyor.")));
