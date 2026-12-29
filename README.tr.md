@@ -2,6 +2,11 @@
   <img src="Konrul_assets/icons/Square150x150Logo.png" width="96" alt="">
 </p>
 <h1 align="center">Konrul</h1>
+
+<p align="center">
+  <a href="https://github.com/kasimtmc/KompozR"><img src="https://raw.githubusercontent.com/kasimtmc/KompozR/main/docs/badges/kompozr-badge-animated.svg" alt="KompozR ile, Rust ile yazıldı"></a>
+</p>
+
 <p align="center">
   <b>Linux, Windows ve Android cihazlarınız, kendi ağınızda birbirine bağlı.</b><br>
   Hesap yok, bizim bir bulutumuz yok: cihazlar birbirini bulur, altı haneli bir kodla bir kez eşleşir ve şifreli bir bağlantıyla doğrudan konuşur.
@@ -16,9 +21,6 @@
 <p align="center">
   <sub>Bir de <b>Gallery</b> var: fotoğraf ve video galerisi. Neredeyse her videoyu oynatır, fotoğraf ve videoları düzenler; cihazda çalışan yapay zekâ araçları (arka plan ve nesne silme, iyileştirme, fotoğrafın içeriğine göre arama), güzelleştirme, katmanlar, filigranlar ve kolajlar sunar. Konrul ile birlikte çalışır. Önce Android; Linux ve Windows arkasından gelecek.</sub><br>
   <a href="https://github.com/kasimtmc/Gallery/blob/main/README.tr.md"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FGallery-181717?logo=github" alt="Gallery GitHub'da"></a>
-</p>
-<p align="center">
-  <a href="https://github.com/kasimtmc/KompozR"><img src="https://raw.githubusercontent.com/kasimtmc/KompozR/main/docs/badges/kompozr-badge-animated.svg" alt="KompozR ile, Rust ile yazıldı"></a>
 </p>
 
 <table align="center"><tr><td align="center"><img src="Konrul_assets/framed/devices.png" width="440" alt="Konrul'un Cihazlar sekmesi"></td><td align="center"><a href="Konrul_assets/video/panel-send.mp4"><img src="Konrul_assets/video/panel-send.webp" width="440" alt="Tepsi panelinden dosya gönderimi, ilerlemesi cihazın altında"></a><br><sub>Tepsi panelinden gönderme (<a href="Konrul_assets/video/panel-send.mp4">video</a>)</sub></td></tr></table>
