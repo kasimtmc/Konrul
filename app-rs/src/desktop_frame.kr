@@ -10,6 +10,7 @@ import dev.kompozr.graphics.*
 import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
+import dev.kompozr.window.frame.*
 
 /** The glass's tones, light and dark: translucent over the desktop behind the window (the window's ground a stronger
  *  tint where the system doesn't blur behind it: GNOME, Windows 10). */
