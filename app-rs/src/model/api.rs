@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 pub const API_VERSION: i64 = 6;
 /// What this Konrul's API can do beyond its version (hello's and status's "features").
-const FEATURES: [&str; 6] = ["apps.relay", "apps.local", "files.search", "files.stream.preview", "files.relay", "files.thumb.media"];
+const FEATURES: [&str; 7] = ["apps.relay", "apps.local", "files.search", "files.stream.preview", "files.relay", "files.thumb.media", "paste"];
 /// An app's question among the prompts (its request id has this bit).
 pub const APP_PROMPT_BIT: u64 = 1 << 62;
 
@@ -36,6 +36,8 @@ struct Api {
     /// Each connection's program (its hello's name, if it said one).
     apps: HashMap<u64, ApiApp>,
     subscribers: BTreeSet<u64>,
+    /// The last `paste` id given.
+    pastes: u64,
     /// Every transfer's last row (kept a minute after it ended): (json, ended at).
     rows: BTreeMap<String, (Value, i64)>,
     sent: HashMap<String, Sent>,
@@ -738,6 +740,27 @@ pub(super) fn request(s: &State, connection: u64, line: &str) {
             result(json!({}))
         }
         "received" => result(Value::Array(API.with(|a| a.borrow().received.iter().cloned().collect()))),
+        // ("Konrul'dan yapıştır": what it would paste, of the kinds the app takes, and pasting it into a folder)
+        "clip" => {
+            let what = super::paste::pastable(&type_list(&params["types"]));
+            let names: Vec<String> = what.paths.iter().map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string()).collect();
+            result(json!({ "source": what.source, "device_id": what.peer_id, "count": names.len(), "names": names, "cut": what.cut }))
+        }
+        "paste" => {
+            let dir = params["dir"].as_str().unwrap_or_default();
+            if dir.is_empty() || !Path::new(dir).is_absolute() || !Path::new(dir).is_dir() {
+                return error("bad_request");
+            }
+            let paste_id = API.with(|a| {
+                let mut a = a.borrow_mut();
+                a.pastes += 1;
+                a.pastes
+            });
+            match super::paste::paste_into(s, dir, &type_list(&params["types"]), paste_id) {
+                Ok(count) => result(json!({ "count": count, "paste_id": paste_id.to_string() })),
+                Err(code) => error(code),
+            }
+        }
         m if m.starts_with("files.") || m.starts_with("media.") => files(s, connection, id.clone(), m, params),
         m @ ("apps.send" | "apps.has") => super::app_relay::request(s, connection, id.clone(), &who, m, params),
         _ => error("unknown_method"),
@@ -1010,6 +1033,13 @@ pub(super) fn transfers_changed(s: &State) {
 }
 
 /// Files that came from a device (not a fetch's, not a folder sync's): told as "received".
+/// An app's `paste` is in: where its files went (a name of their own where the folder had one already), told to the
+/// subscribers (`pasted`).
+pub(super) fn pasted(paste_id: u64, dir: &str, placed: &[PathBuf]) {
+    let paths: Vec<String> = placed.iter().map(|p| p.display().to_string()).collect();
+    event(json!({ "event": "pasted", "paste_id": paste_id.to_string(), "dir": dir, "paths": paths }));
+}
+
 pub(super) fn received(transfer_id: &str, peer_id: &str, files: &[String]) {
     let body = json!({ "transfer_id": transfer_id, "device_id": peer_id, "paths": files, "at": now_ms() });
     API.with(|a| {
@@ -1029,6 +1059,11 @@ fn random_id() -> String {
 }
 
 /// Another device's files for an app (scope "files"): asked of it, answered when it answers (`answer`).
+/// `clip`'s and `paste`'s `types`: the kinds an app takes (none: all).
+fn type_list(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect()
+}
+
 fn files(s: &State, connection: u64, id: Value, method: &str, params: &Value) {
     let error = |code: &str| api_server::reply(connection, json!({ "id": id, "error": { "code": code } }).to_string());
     let peer = params["device"].as_str().unwrap_or_default().to_string();
@@ -1528,6 +1563,8 @@ fn method_text(method: &str) -> String {
         "devices" => "Cihazları gördü",
         "send" => "Dosya gönderdi",
         "cancel" => "Bir aktarımı durdurdu",
+        "clip" => "Yapıştırılacaklara baktı",
+        "paste" => "Konrul'dan yapıştırdı",
         "files.list" => "Bir klasöre baktı",
         "files.search" => "Dosya aradı",
         "files.thumb" | "media.thumb" => "Bir resmin küçüğünü aldı",

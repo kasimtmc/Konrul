@@ -39,6 +39,8 @@ pub(super) struct Relay {
     pub sent: bool,
     /// The paste shortcut's (Ctrl+Alt+V's): on the clipboard and pasted where the focus is, once here.
     pub clip: bool,
+    /// An app's `paste` (its id; 0: none): told where the files went.
+    pub paste_id: u64,
 }
 
 struct Files {
@@ -228,7 +230,8 @@ pub(super) fn pull_for_sync(peer_id: &str, names: BTreeSet<String>, dest: String
 }
 
 /// `from` (a file or folder) into `dir`, a name taken there getting " (2)" …; moved or copied.
-pub(super) fn place_into(from: &Path, dir: &Path, moved: bool) -> bool {
+/// Where it went (a name of its own where the folder has one already), or nothing.
+pub(super) fn place_into(from: &Path, dir: &Path, moved: bool) -> Option<PathBuf> {
     let name = from.file_name().unwrap_or_default().to_string_lossy().to_string();
     let (stem, ext) = match name.rfind('.') {
         Some(d) if d > 0 && !from.is_dir() => (name[..d].to_string(), name[d..].to_string()),
@@ -241,15 +244,15 @@ pub(super) fn place_into(from: &Path, dir: &Path, moved: bool) -> bool {
         n += 1;
     }
     if moved && std::fs::rename(from, &to).is_ok() {
-        return true;
+        return Some(to);
     }
     if copy_all(from, &to).is_err() {
-        return false;
+        return None;
     }
     if moved {
         let _ = if from.is_dir() { std::fs::remove_dir_all(from) } else { std::fs::remove_file(from) };
     }
-    true
+    Some(to)
 }
 
 fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -318,15 +321,19 @@ fn relay_fetched(s: &State, temp: &str) {
         super::paste::paste_files(files);
         return;
     }
-    let (to, dir, from, paths, cut) = FILES.with(|f| {
+    let (to, dir, from, paths, cut, paste_id) = FILES.with(|f| {
         let r = &f.relays.borrow()[i];
-        (r.to.clone(), r.dir.clone(), r.from.clone(), r.paths.clone(), r.cut)
+        (r.to.clone(), r.dir.clone(), r.from.clone(), r.paths.clone(), r.cut, r.paste_id)
     });
     if to.is_empty() {
         // (pasted in a folder of this computer's)
-        let count = files.iter().filter(|f| place_into(Path::new(f), Path::new(&dir), true)).count();
+        let placed: Vec<PathBuf> = files.iter().filter_map(|f| place_into(Path::new(f), Path::new(&dir), true)).collect();
+        let count = placed.len();
         let _ = std::fs::remove_dir_all(temp);
         FILES.with(|f| f.relays.borrow_mut().remove(i));
+        if paste_id != 0 {
+            super::api::pasted(paste_id, &dir, &placed);
+        }
         if cut && count > 0 {
             core_link::send_app_message(from, "files.delete", json!({ "paths": paths }));
         }
@@ -643,7 +650,7 @@ impl App {
                 core_link::send_app_message(to, kind, json!({ "paths": clip.paths, "dir": dir }));
             } else {
                 let Some(temp) = relay_temp(s) else { return };
-                let relay = Relay { from: clip.peer_id.clone(), to, dir, temp, paths: clip.paths.clone(), cut: clip.cut, sent: false, clip: false };
+                let relay = Relay { from: clip.peer_id.clone(), to, dir, temp, paths: clip.paths.clone(), cut: clip.cut, sent: false, clip: false, paste_id: 0 };
                 start_relay(s, &clip.peer_id, &clip.paths, relay);
                 s.notice(fill(&tr("{} öğe yapıştırılıyor…"), &[clip.paths.len().to_string()]));
             }

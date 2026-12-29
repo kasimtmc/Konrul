@@ -167,38 +167,102 @@ pub(super) fn handle(s: &State, peer_id: &str, kind: &str, body: &Value) -> bool
     }
 }
 
-/// "Konrul'dan yapıştır" in a folder of this computer's: the files copied or cut in Konrul's Files (fetched from their
-/// device), or else the files that came last, whichever is newer.
-fn paste_here(s: &State, dir: &str) {
+/// What "Konrul'dan yapıştır" would paste now, of the kinds `types` names (all where empty): the files copied or cut in
+/// Konrul's Files (on their device), or else the files that came last, whichever is newer and has any of them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Pastable {
+    /// "copied" (another device's, copied or cut in Files), "received" (on this computer), or "" (nothing).
+    pub source: &'static str,
+    pub peer_id: String,
+    pub paths: Vec<String>,
+    pub cut: bool,
+}
+
+/// Whether `path` is of a kind `types` names: a MIME type (`image/png`), its first half (`image/`, `audio/`) or an
+/// extension (`flac`, `.flac`); a folder (or a name without an extension) only where `types` is empty.
+pub(super) fn of_types(path: &str, types: &[String]) -> bool {
+    if types.is_empty() {
+        return true;
+    }
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let Some((_, ext)) = name.rsplit_once('.') else { return false };
+    if Path::new(path).is_dir() {
+        return false;
+    }
+    let ext = ext.to_ascii_lowercase();
+    let mime = crate::api_stream::mime_of(name);
+    let mime = mime.split(';').next().unwrap_or(mime);
+    types.iter().map(|t| t.trim().to_ascii_lowercase()).any(|t| {
+        !t.is_empty() && (t.strip_prefix('.').unwrap_or(&t) == ext || (t.ends_with('/') && mime.starts_with(&t)) || t == mime)
+    })
+}
+
+pub(super) fn pastable(types: &[String]) -> Pastable {
     let clip = device_files::device_clip();
-    let received_at = PASTES.with(|p| p.borrow().received.1);
-    if !clip.paths.is_empty() && clip.at >= received_at {
-        if !device_files::online(s, &clip.peer_id) {
-            tell(s, &tr("Kopyalanan dosyaların cihazı bağlı değil"), "");
-            return;
-        }
-        let Some(temp) = device_files::relay_temp(s) else { return };
-        let relay = Relay { from: clip.peer_id.clone(), to: String::new(), dir: dir.to_string(), temp, paths: clip.paths.clone(), cut: clip.cut, sent: false, clip: false };
-        device_files::start_relay(s, &clip.peer_id, &clip.paths, relay);
-        s.notice(fill(&tr("{} öğe yapıştırılıyor…"), &[clip.paths.len().to_string()]));
-        if clip.cut {
-            device_files::clear_clip();
-        }
-        return;
-    }
-    let tops: Vec<String> = PASTES.with(|p| p.borrow().received.0.iter().filter(|t| Path::new(t).exists()).cloned().collect());
-    if tops.is_empty() {
-        tell(s, &tr("Yapıştırılacak bir şey yok"), &tr("Yapıştırılacak bir şey yok: Konrul'da dosya kopyalayın ya da bir dosya alın"));
-        return;
-    }
-    // (copied apart: a large file mustn't hold the window)
-    let dir = PathBuf::from(dir);
-    let ops = core_link::ops();
-    std::thread::spawn(move || {
-        let count = tops.iter().filter(|t| device_files::place_into(Path::new(t), &dir, false)).count();
-        let text = if count > 0 { fill(&tr("{} öğe yapıştırıldı"), &[count.to_string()]) } else { tr("Yapıştırılamadı") };
-        let _ = ops.send(core_link::OpResult::Notice(text));
+    let copied: Vec<String> = clip.paths.iter().filter(|p| of_types(p, types)).cloned().collect();
+    let (received, received_at) = PASTES.with(|p| {
+        let p = p.borrow();
+        (p.received.0.iter().filter(|t| Path::new(t).exists() && of_types(t, types)).cloned().collect::<Vec<_>>(), p.received.1)
     });
+    let copied_first = !copied.is_empty() && (clip.at >= received_at || received.is_empty());
+    if copied_first {
+        Pastable { source: "copied", peer_id: clip.peer_id, paths: copied, cut: clip.cut }
+    } else if !received.is_empty() {
+        Pastable { source: "received", peer_id: String::new(), paths: received, cut: false }
+    } else {
+        Pastable::default()
+    }
+}
+
+/// "Konrul'dan yapıştır" in a folder of this computer's, of the kinds `types` names: started, how many items; or why
+/// not ("nothing_to_paste", "device_offline", "write_failed"). `paste_id` (0: none): an app's, told where the files
+/// went once they are in ([`super::api::pasted`]).
+pub(super) fn paste_into(s: &State, dir: &str, types: &[String], paste_id: u64) -> Result<usize, &'static str> {
+    let what = pastable(types);
+    match what.source {
+        "copied" => {
+            if !device_files::online(s, &what.peer_id) {
+                return Err("device_offline");
+            }
+            let Some(temp) = device_files::relay_temp(s) else { return Err("write_failed") };
+            let count = what.paths.len();
+            let relay = Relay { from: what.peer_id.clone(), to: String::new(), dir: dir.to_string(), temp, paths: what.paths.clone(), cut: what.cut, sent: false, clip: false, paste_id };
+            device_files::start_relay(s, &what.peer_id, &what.paths, relay);
+            s.notice(fill(&tr("{} öğe yapıştırılıyor…"), &[count.to_string()]));
+            // (a cut: gone from the clip once all of it is pasted)
+            if what.cut && what.paths.len() == device_files::device_clip().paths.len() {
+                device_files::clear_clip();
+            }
+            Ok(count)
+        }
+        "received" => {
+            let count = what.paths.len();
+            // (copied apart: a large file mustn't hold the window)
+            let dir = PathBuf::from(dir);
+            let ops = core_link::ops();
+            std::thread::spawn(move || {
+                let placed: Vec<PathBuf> = what.paths.iter().filter_map(|t| device_files::place_into(Path::new(t), &dir, false)).collect();
+                let text = if placed.is_empty() { tr("Yapıştırılamadı") } else { fill(&tr("{} öğe yapıştırıldı"), &[placed.len().to_string()]) };
+                let _ = ops.send(core_link::OpResult::Notice(text));
+                if paste_id != 0 {
+                    let _ = ops.send(core_link::OpResult::Pasted(paste_id, dir.display().to_string(), placed));
+                }
+            });
+            Ok(count)
+        }
+        _ => Err("nothing_to_paste"),
+    }
+}
+
+/// A file manager's "Konrul'dan yapıştır" (`--paste-here FOLDER`): everything.
+fn paste_here(s: &State, dir: &str) {
+    match paste_into(s, dir, &[], 0) {
+        Err("device_offline") => tell(s, &tr("Kopyalanan dosyaların cihazı bağlı değil"), ""),
+        Err("nothing_to_paste") => {
+            tell(s, &tr("Yapıştırılacak bir şey yok"), &tr("Yapıştırılacak bir şey yok: Konrul'da dosya kopyalayın ya da bir dosya alın"))
+        }
+        _ => {}
+    }
 }
 
 /// The paste shortcut: another computer's copied files, if that copy is newer than the text that came last (fetched,
@@ -214,7 +278,7 @@ fn paste_text(s: &State) {
             return;
         }
         let Some(temp) = device_files::relay_temp(s) else { return };
-        let relay = Relay { from: peer.clone(), to: String::new(), dir: String::new(), temp, paths: paths.clone(), cut: false, sent: false, clip: true };
+        let relay = Relay { from: peer.clone(), to: String::new(), dir: String::new(), temp, paths: paths.clone(), cut: false, sent: false, clip: true, paste_id: 0 };
         device_files::start_relay(s, &peer, &paths, relay);
         s.notice(fill(&tr("{} öğe alınıyor…"), &[paths.len().to_string()]));
         return;
@@ -345,7 +409,39 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{request_of, Request};
+    use super::{of_types, request_of, Request};
+
+    #[test]
+    fn placed_paths() {
+        let base = std::env::temp_dir().join(format!("konrul-place-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        let file = from.join("şarkı.flac");
+        std::fs::write(&file, b"x").unwrap();
+        let place = super::super::device_files::place_into;
+        assert_eq!(place(&file, &to, false), Some(to.join("şarkı.flac")));
+        assert_eq!(place(&file, &to, false), Some(to.join("şarkı (2).flac")));
+        assert_eq!(place(&from.join("yok.flac"), &to, false), None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn types() {
+        let t = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(of_types("/a/b.txt", &[]));
+        assert!(of_types("/a/klasör", &[]));
+        assert!(of_types("/a/Foto.JPG", &t(&["image/"])));
+        assert!(of_types("/a/b.heic", &t(&["image/", "video/"])));
+        assert!(of_types("/a/b.mkv", &t(&["image/", "video/"])));
+        assert!(!of_types("/a/b.flac", &t(&["image/", "video/"])));
+        assert!(of_types("/a/b.flac", &t(&["audio/"])));
+        assert!(of_types("/a/b.flac", &t(&["flac"])));
+        assert!(of_types("/a/b.flac", &t(&[".FLAC"])));
+        assert!(of_types("C:\\a\\b.png", &t(&["image/png"])));
+        assert!(!of_types("/a/klasör", &t(&["audio/"])));
+        assert!(!of_types("/a/b.pdf", &t(&["audio/"])));
+    }
 
     #[test]
     fn requests_among_arguments() {

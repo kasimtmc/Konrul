@@ -138,7 +138,7 @@ The answer is remembered:
 
 | Scope | Methods |
 |---|---|
-| `basic` | `devices`, `subscribe`, `send`, `transfers`, `cancel`, `received` |
+| `basic` | `devices`, `subscribe`, `send`, `transfers`, `cancel`, `received`, `clip`, `paste` |
 | `files` | Looking at and fetching another device's files: `files.list`, `files.thumb`, `files.get`, `files.read`, `files.stream`, `media.*` |
 | `files.write` | Changing another device's files: `files.mkdir`, `files.rename`, `files.delete`, `files.copy`, `files.move`, `files.upload` |
 
@@ -200,6 +200,8 @@ On Android, read it from `events`.
 | `transfers` | basic | — | Transfer rows: the running ones, and the ended ones for a minute. |
 | `cancel` | basic | `transfer_id` | `{}`. Works on any listed transfer, incoming ones too. |
 | `received` | basic | — | The last 50 arrivals, oldest first: `[{transfer_id, device_id, paths, at}]`. `at` is milliseconds since 1970. |
+| `clip` | basic | `types` (optional: the kinds the app takes, each a MIME type `image/png`, its first half `image/`, `audio/`, or an extension `flac`; none: everything) | What "Paste from Konrul" would paste now: `{source, device_id, count, names, cut}`. `source` is `copied` (files copied or cut in Konrul's Files on another device, `device_id` theirs), `received` (the files that came last, on this computer) or `""` (nothing; hide or dim the menu item). The newer of the two that has files of `types` wins. With `types`, folders don't count. Where `features` has `paste`. |
+| `paste` | basic | `dir` (an absolute folder on this computer), `types` (as in `clip`) | `{count, paste_id}`: those items are being pasted into `dir`; Konrul tells the user when they are done, and subscribers get the `pasted` event with where they went. A cut is taken off the other device. `nothing_to_paste`, `device_offline`, `bad_request` (`dir` isn't a folder). Where `features` has `paste`. |
 
 **Transfer rows**
 
@@ -351,6 +353,7 @@ The app there gets an `apps.message` event on every connection it has (no `subsc
 | `transfer` | `transfer`: a transfer row | after `subscribe`; at most 4 times a second while a transfer runs |
 | `devices` | `devices`: as `devices` returns | after `subscribe`, when the paired devices change |
 | `received` | `transfer_id`, `device_id`, `paths`, `at` | after `subscribe`, when files arrive (not those of `files.get`) |
+| `pasted` | `paste_id`, `dir`, `paths` | after `subscribe`, when a `paste` is in: the absolute paths of what was pasted, each with a name of its own (`name (2).flac`) where `dir` had one already; empty if nothing could be pasted. Files from another device come once they are fetched. |
 | `files.got` | `transfer_id`, `device_id`, `paths` | always, when a `files.get` finishes |
 | `files.copied` | `transfer_id`, `device_id`, `from_device_id`, `paths` | always, when a copy between two other devices has placed its items |
 | `access` | `granted`, `denied` | always, when the user answers for your app |
@@ -427,7 +430,7 @@ player.play()
 
 ## Versions
 
-`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods), `apps.local` (`apps.*` to this device itself), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`files.copy` / `files.move` with `to`), `files.thumb.media` (`files.thumb` of videos and songs). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
+`status` and `hello` return `api_version`. They also return `features`, a list of what can be checked by name: `apps.relay` (the `apps.*` methods), `apps.local` (`apps.*` to this device itself), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`files.copy` / `files.move` with `to`), `files.thumb.media` (`files.thumb` of videos and songs), `paste` (`clip` and `paste`). Each version only adds to the one before, so an app written for an older version keeps working, except where a row says otherwise.
 
 | Version | Added |
 |---|---|

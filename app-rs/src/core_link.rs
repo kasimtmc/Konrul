@@ -43,6 +43,8 @@ pub enum OpResult {
     Failed { what: &'static str, error: String },
     /// Work done off the UI thread: what to say (the snackbar's).
     Notice(String),
+    /// An app's paste (its id) is in: the folder and where its files went.
+    Pasted(u64, String, Vec<std::path::PathBuf>),
     /// Tests: KONRUL_FAKE_MESSAGES' lines after a "wait".
     FakeMessages(String),
     /// One of Konrul's global shortcuts pressed (Windows': its own hotkeys): the copy one or the paste one.

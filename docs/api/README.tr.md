@@ -139,7 +139,7 @@ Kullanıcının yanıtı hatırlanır:
 
 | Kapsam | Yöntemler |
 |---|---|
-| `basic` | `devices`, `subscribe`, `send`, `transfers`, `cancel`, `received` |
+| `basic` | `devices`, `subscribe`, `send`, `transfers`, `cancel`, `received`, `clip`, `paste` |
 | `files` | Başka bir cihazın dosyalarına bakmak ve onları almak: `files.list`, `files.thumb`, `files.get`, `files.read`, `files.stream`, `media.*` |
 | `files.write` | Başka bir cihazın dosyalarını değiştirmek: `files.mkdir`, `files.rename`, `files.delete`, `files.copy`, `files.move`, `files.upload` |
 
@@ -201,6 +201,8 @@ Android'de bu olayı `events` ile okuyun.
 | `transfers` | basic | — | Aktarım satırları: sürenler ve son bir dakika içinde bitenler. |
 | `cancel` | basic | `transfer_id` | `{}`. Listelenen her aktarımda çalışır, gelenlerde de. |
 | `received` | basic | — | Son 50 gelen, en eskisi önce: `[{transfer_id, device_id, paths, at}]`. `at`, 1970'ten beri geçen milisaniyedir. |
+| `clip` | basic | `types` (isteğe bağlı: uygulamanın aldığı türler; her biri bir MIME türü `image/png`, ilk yarısı `image/`, `audio/` ya da bir uzantı `flac`; yoksa hepsi) | "Konrul'dan yapıştır"ın şimdi yapıştıracakları: `{source, device_id, count, names, cut}`. `source`: `copied` (başka bir cihazda Konrul'un Dosyalar'ında kopyalanan ya da kesilen dosyalar, `device_id` o cihazınki), `received` (bu bilgisayara en son gelen dosyalar) ya da `""` (hiçbir şey; menü öğesini gizleyin ya da soluk gösterin). İkisinden `types` türünde dosyası olan yenisi seçilir. `types` verilince klasörler sayılmaz. `features` içinde `paste` olan yerde. |
+| `paste` | basic | `dir` (bu bilgisayarda mutlak bir klasör yolu), `types` (`clip`'teki gibi) | `{count, paste_id}`: o kadar öğe `dir`'e yapıştırılıyor; bitince Konrul kullanıcıya söyler, abonelere de nereye gittiklerini `pasted` olayıyla bildirir. Kesilenler öteki cihazdan kalkar. `nothing_to_paste`, `device_offline`, `bad_request` (`dir` klasör değil). `features` içinde `paste` olan yerde. |
 
 **Aktarım satırları**
 
@@ -352,6 +354,7 @@ Oradaki uygulama, açık her bağlantısında bir `apps.message` olayı alır (`
 | `transfer` | `transfer`: bir aktarım satırı | `subscribe`'dan sonra; bir aktarım sürerken saniyede en çok 4 kez |
 | `devices` | `devices`: `devices`'ın döndürdüğü gibi | `subscribe`'dan sonra, eşleşmiş cihazlar değişince |
 | `received` | `transfer_id`, `device_id`, `paths`, `at` | `subscribe`'dan sonra, dosya gelince (`files.get`'in getirdikleri hariç) |
+| `pasted` | `paste_id`, `dir`, `paths` | `subscribe`'dan sonra, bir `paste` bitince: yapıştırılanların mutlak yolları; `dir`'de aynı adlı bir şey varsa kendi adıyla (`ad (2).flac`). Hiçbiri yapıştırılamadıysa boş. Başka cihazdan gelenler, alındıktan sonra bildirilir. |
 | `files.got` | `transfer_id`, `device_id`, `paths` | her zaman, bir `files.get` bitince |
 | `files.copied` | `transfer_id`, `device_id`, `from_device_id`, `paths` | her zaman, iki başka cihaz arasındaki bir kopya öğelerini yerleştirince |
 | `access` | `granted`, `denied` | her zaman, kullanıcı uygulamanız için yanıt verince |
@@ -428,7 +431,7 @@ player.play()
 
 ## Sürümler
 
-`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri), `apps.local` (bu cihazın kendisine `apps.*`), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`to` ile `files.copy` / `files.move`), `files.thumb.media` (videoların ve şarkıların `files.thumb`'ı). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
+`status` ve `hello`, `api_version` döndürür. Ayrıca `features` döndürürler: adıyla denetlenebilen yetenekler listesi: `apps.relay` (`apps.*` yöntemleri), `apps.local` (bu cihazın kendisine `apps.*`), `files.search`, `files.stream.preview` (`quality: "preview"`), `files.relay` (`to` ile `files.copy` / `files.move`), `files.thumb.media` (videoların ve şarkıların `files.thumb`'ı), `paste` (`clip` ve `paste`). Her sürüm bir öncekine yalnızca ekleme yapar; eski bir sürüm için yazılmış uygulama, bir satırda aksi yazmadıkça çalışmaya devam eder.
 
 | Sürüm | Eklenenler |
 |---|---|

@@ -589,6 +589,7 @@ fn handle_op(s: &State, o: OpResult) {
         OpResult::PreviewRead { device, path, sid, start_ms, reply } => super::api::preview_read(s, device, path, sid, start_ms, reply),
         OpResult::ApiClosed { connection } => super::api::closed(connection),
         OpResult::Notice(text) => s.notice(text),
+        OpResult::Pasted(id, dir, placed) => super::api::pasted(id, &dir, &placed),
         OpResult::FakeMessages(lines) => fake_messages(s, &lines),
         OpResult::ShortcutPressed { copy } => {
             super::paste::request(if copy { super::paste::Request::Copy(Vec::new()) } else { super::paste::Request::Text });
