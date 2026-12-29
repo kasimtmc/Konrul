@@ -2,6 +2,11 @@
   <img src="Konrul_assets/icons/Square150x150Logo.png" width="96" alt="">
 </p>
 <h1 align="center">Konrul</h1>
+
+<p align="center">
+  <a href="https://github.com/kasimtmc/KompozR"><img src="https://raw.githubusercontent.com/kasimtmc/KompozR/main/docs/badges/kompozr-badge-animated.svg" alt="Powered by KompozR · Written in Rust"></a>
+</p>
+
 <p align="center">
   <b>Your Linux, Windows and Android devices, linked on your own network.</b><br>
   No account, no cloud: devices find each other, pair once with a six-digit code, and talk directly over an encrypted connection.
@@ -16,9 +21,6 @@
 <p align="center">
   <sub>Also from me: <b>Sergi</b>, a photo and video gallery. It plays almost any video, edits photos and videos, and has on-device AI tools (background and object removal, enhance, search by what is in a photo), beautify, layers, watermarks and collages. Works together with Konrul. Android first; Linux and Windows to follow.</sub><br>
   <a href="https://github.com/kasimtmc/Sergi"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FSergi-181717?logo=github" alt="Sergi on GitHub"></a>
-</p>
-<p align="center">
-  <a href="https://github.com/kasimtmc/KompozR"><img src="https://raw.githubusercontent.com/kasimtmc/KompozR/main/docs/badges/kompozr-badge-animated.svg" alt="Powered by KompozR · Written in Rust"></a>
 </p>
 
 <table align="center"><tr><td align="center"><img src="Konrul_assets/framed/devices.png" width="440" alt="Konrul's Devices tab"></td><td align="center"><a href="Konrul_assets/video/panel-send.mp4"><img src="Konrul_assets/video/panel-send.webp" width="440" alt="Files sent from the tray panel, with the progress under the device"></a><br><sub>Sending from the tray panel (<a href="Konrul_assets/video/panel-send.mp4">video</a>)</sub></td></tr></table>
