@@ -70,7 +70,7 @@ fun Konrul(scope: ApplicationScope) {
     PhoneAppWindows(appState())
     if (open) {
         // Wide enough for the side rail and a two-pane view, tall enough for the rail's items.
-        // plyGround's desktop design: the system's title bar over a see-through glass window (desktop_frame.kr).
+        // plyGround's desktop design: the system's title bar (Yurt's own in Yurt) over a see-through glass window (desktop_frame.kr).
         Window(
             onCloseRequest = { open = false },
             title = "Konrul",
@@ -79,6 +79,8 @@ fun Konrul(scope: ApplicationScope) {
             transparent = true,
             // (the desktop blurred behind it: Wayland compositors' and KWin's on X11, Windows 11's backdrop)
             backdrop = WindowBackdrop.Blur,
+            // (Yurt's sessions: KompozR's own frame and title bar, in the theme below; the system's elsewhere)
+            ownFrame = true,
             // (Ctrl+V that the focused path left: a phone's folder shown takes it)
             onKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && !e.isAltPressed && e.key == Key.V &&
                                 appState().windowPasteKey() },

@@ -772,8 +772,8 @@ fun ShareWindow(app: App) {
     val files = app.share()
     if (files.isNotEmpty() && app.ready()) {
         val state = rememberWindowState(size = DpSize(420.dp, 420.dp))
-        Window(onCloseRequest = { app.cancelShare() }, state = state, title = tr("Konrul ile gönder")) { KonrulTheme {
-            Surface(modifier = Modifier.fillMaxSize()) {
+        Window(onCloseRequest = { app.cancelShare() }, state = state, title = tr("Konrul ile gönder"), ownFrame = true) { KonrulTheme {
+            FramedSurface {
                 Column(modifier = Modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState()),
                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

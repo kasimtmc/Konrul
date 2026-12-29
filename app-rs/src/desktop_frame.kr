@@ -1,6 +1,6 @@
 // A computer's window in plyGround's desktop design (/mnt/Data/Projects/plyground-design/masaustu-pencere.md): the
-// system's title bar (Windows', KDE's, GNOME's: a window drawn whole, title bar too, waits for plyGround's own desktop,
-// Yurt), a see-through glass window under it; the side bar of grouped destinations down the left, its selected one on
+// system's title bar (Windows', KDE's, GNOME's; in Yurt's sessions KompozR's own frame and title bar, part of the
+// glass), a see-through glass window under it; the side bar of grouped destinations down the left, its selected one on
 // a peach ground.
 
 package com.plyg.konrul
@@ -45,7 +45,23 @@ fun tabIcon(tab: Int): ImageVector = when (tab) {
 @Kompozable
 fun GlassWindow(fromWallpaper: Boolean, wallpaper: Color, content: @Kompozable () -> Unit) {
     val blurred = LocalWindowBackdrop.current.isBlurred
-    Box(modifier = Modifier.fillMaxSize().background(Glass.window(konrulDark(), blurred, fromWallpaper, wallpaper))) { content() }
+    // (in Yurt the window's own title bar at the glass's top, a little darker than it; nothing elsewhere)
+    Column(modifier = Modifier.fillMaxSize().background(Glass.window(konrulDark(), blurred, fromWallpaper, wallpaper))) {
+        WindowTitleBar()
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { content() }
+    }
+}
+
+// A window's opaque ground (the share window's, the phone's screen and its apps' windows), the own title bar at its
+// top in Yurt so the bar is on the same ground as the content.
+@Kompozable
+fun FramedSurface(content: @Kompozable () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            WindowTitleBar()
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) { content() }
+        }
+    }
 }
 
 // The side bar: the destinations in groups, Settings at the bottom.

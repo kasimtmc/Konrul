@@ -59,9 +59,9 @@ fun PhoneScreenWindow(app: App) {
     if (peer.isNotEmpty()) {
         key(peer) {
             val state = rememberWindowState(size = DpSize(420.dp, 900.dp))
-            Window(onCloseRequest = { app.stopScreen() }, state = state, title = trf("{} ekranı", app.peerName(peer))) {
+            Window(onCloseRequest = { app.stopScreen() }, state = state, title = trf("{} ekranı", app.peerName(peer)), ownFrame = true) {
                 KonrulTheme {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    FramedSurface {
                         ScreenView(app, state)
                     }
                 }
@@ -136,9 +136,9 @@ fun PhoneAppWindows(app: App) {
             LaunchedEffect(w.frontRequests) {
                 if (w.frontRequests > 0) state.toFront()
             }
-            Window(onCloseRequest = { app.closeAppWindow(w.session) }, state = state, title = w.label) {
+            Window(onCloseRequest = { app.closeAppWindow(w.session) }, state = state, title = w.label, ownFrame = true) {
                 KonrulTheme {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    FramedSurface {
                         AppWindowView(app, w, state)
                     }
                 }
