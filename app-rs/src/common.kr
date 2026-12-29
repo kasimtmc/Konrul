@@ -147,3 +147,30 @@ fun BatteryLine(battery: PhoneBattery) {
 fun padIcon(name: String, data: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(pathData = addPathNodes(data), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black))
     .build()
+
+// The theme in effect (Settings → Theme): the system's light or dark, or always one of them.
+@Kompozable
+fun konrulDark(): Boolean {
+    val theme = themeSetting()
+    return if (theme == "dark") true else if (theme == "light") false else isSystemInDarkTheme()
+}
+
+// The colours from the system (the wallpaper's, KDE's accent, Android's) where it has them and Settings lets it.
+@Kompozable
+fun konrulSystemColors(): Boolean = systemColorsSetting() && (isWallpaperColorAvailable() || isDynamicColorAvailable())
+
+// (the wallpaper's colours; where they can't be read, the system's accent's; else Material's own)
+@Kompozable
+fun konrulScheme(): ColorScheme {
+    val dark = konrulDark()
+    return if (konrulSystemColors()) { if (dark) wallpaperDarkColorScheme() else wallpaperLightColorScheme() }
+           else { if (dark) darkColorScheme() else lightColorScheme() }
+}
+
+// A window of Konrul's other than the main one (the tray panel, sending, a phone's screen and apps): the theme above.
+@Kompozable
+fun KonrulTheme(content: @Kompozable () -> Unit) {
+    MaterialTheme(colorScheme = konrulScheme()) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
+    }
+}

@@ -444,6 +444,51 @@ fun LanguageChoices(current: String) {
     FilterChip(selected = current == "en", onClick = { setLanguageSetting("en") }, label = { Text("English") })
 }
 
+// The theme: the system's light or dark (Otomatik), or always light or dark.
+@Kompozable
+fun ThemeCard() {
+    val current = themeSetting()
+    OutlinedCard(modifier = Modifier.fillMaxWidth(), colors = glassCardColors()) {
+        if (isDesktop()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Tema"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                ThemeChoices(current)
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Tema"), style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ThemeChoices(current) }
+            }
+        }
+    }
+}
+
+@Kompozable
+fun ThemeChoices(current: String) {
+    for (choice in listOf("system", "light", "dark")) {
+        FilterChip(selected = current == choice, onClick = { setThemeSetting(choice) }, label = { Text(themeLabel(choice)) })
+    }
+}
+
+// The system's colours (the wallpaper's) or Material's own.
+@Kompozable
+fun SystemColorsCard() {
+    val cs = MaterialTheme.colorScheme
+    OutlinedCard(modifier = Modifier.fillMaxWidth(), colors = glassCardColors()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(CoolIcons.Image, contentDescription = null, tint = cs.primary)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Sistem renkleri"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Duvar kağıdından gelen sistem renkleri"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(checked = systemColorsSetting(), onCheckedChange = { setSystemColorsSetting(it) })
+        }
+    }
+}
+
 @Kompozable
 fun StartAtLoginCard() {
     val cs = MaterialTheme.colorScheme
@@ -490,6 +535,8 @@ fun SettingsScreen(app: App) {
         item { ThisDeviceCard(app.me()) }
         item { SectionTitle(tr("Genel")) }
         item { LanguageCard() }
+        item { ThemeCard() }
+        if (isWallpaperColorAvailable() || isDynamicColorAvailable()) item { SystemColorsCard() }
         item { ClipboardAutoSendCard(app) }
         if (isDesktop()) item { ShareFilesCard(app) }
         item { UpdatesCard() }
@@ -824,6 +871,20 @@ fun AdvancedModeCard(app: App) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { app.startAdvancedSetup() }) { Text(if (app.advancedReady()) tr("Yeniden kur") else tr("Kur")) }
                 TextButton(onClick = { app.advancedTest() }) { Text(tr("Dene")) }
+            }
+        }
+    }
+}
+
+// The theme's two cards, to look at them: `KOMPOZ_PREVIEW=ThemeSettingsPreview`.
+@Preview
+@Kompozable
+fun ThemeSettingsPreview() {
+    KonrulTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeCard()
+                SystemColorsCard()
             }
         }
     }

@@ -148,12 +148,15 @@ fun KonrulTray(app: App, scope: ApplicationScope, showWindow: () -> Unit) {
                }, popup = open, transparent = true, title = "Konrul · panel", state = rememberWindowState(size = DpSize(380.dp, 600.dp))) {
             // Rounded: the window is see-through outside this surface (opaque and square where the
             // platform can't have it).
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
-                TrayPanel(app, onExit = { scope.exitApplication() }, onOpenApp = {
-                    panel = null
-                    panelClosedAt = nowMs()
-                    showWindow()
-                })
+            // (Konrul's theme: without it the panel took Material's light default whatever the system's was)
+            KonrulTheme {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
+                    TrayPanel(app, onExit = { scope.exitApplication() }, onOpenApp = {
+                        panel = null
+                        panelClosedAt = nowMs()
+                        showWindow()
+                    })
+                }
             }
         }
     }

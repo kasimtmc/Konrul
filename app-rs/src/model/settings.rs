@@ -102,6 +102,9 @@ pub(crate) fn load() {
     if let Some(p) = path("language") {
         crate::i18n::load_language_setting(p);
     }
+    if let (Some(theme), Some(colors)) = (path("theme"), path("system-colors")) {
+        crate::theme::load_theme_settings(theme, colors);
+    }
 }
 
 impl App {
@@ -403,7 +406,7 @@ impl App {
 }
 
 /// The version What's new's lines are of: shown only in it.
-const WHATS_NEW_VERSION: &str = "0.6.0";
+const WHATS_NEW_VERSION: &str = "0.6.1";
 
 #[derive(Clone, Debug, Default, PartialEq, KotlinProperties)]
 pub struct WhatsNewItem {
@@ -418,14 +421,16 @@ pub fn whats_new_items() -> Vec<WhatsNewItem> {
         return Vec::new();
     }
     let item = |title: String, text: String| WhatsNewItem { title, text };
-    let mut items = vec![
-        item(tr("Yeni temel: KompozR"), tr("Konrul artık KompozR ile yapılıyor (Rust için bildirimsel, çapraz platform arayüz ve uygulama çatısı). Eşleştirmeleriniz ve ayarlarınız olduğu gibi duruyor.")),
-        item(tr("plyGround uygulamaları"), tr("Sergi gibi plyGround uygulamaları Konrul'a izin sormadan bağlanıyor; 'Diğer uygulamalar' ayarı yalnızca başka uygulamalar için.")),
-    ];
-    if cfg!(windows) {
-        items.push(item("Windows".into(), tr("Konrul ek grafik kütüphanesi olmadan Direct3D ile çiziyor; kurulum klasörü küçüldü.")));
-    }
+    let mut items = vec![item(tr("Tema"), tr("Ayarlar'da açık, koyu ya da sistemin teması seçiliyor; sistem renkleri duvar kağıdından geliyor. Panel artık koyu masaüstünde açık kalmıyor."))];
     let seen = SEEN_BEFORE.with(|s| s.borrow().clone());
+    // (an update from before 0.6.0: its lines too)
+    if whats_new_forced() || seen.is_empty() || version_parts(&seen) < version_parts("0.6.0") {
+        items.push(item(tr("Yeni temel: KompozR"), tr("Konrul artık KompozR ile yapılıyor (Rust için bildirimsel, çapraz platform arayüz ve uygulama çatısı). Eşleştirmeleriniz ve ayarlarınız olduğu gibi duruyor.")));
+        items.push(item(tr("plyGround uygulamaları"), tr("Sergi gibi plyGround uygulamaları Konrul'a izin sormadan bağlanıyor; 'Diğer uygulamalar' ayarı yalnızca başka uygulamalar için.")));
+        if cfg!(windows) {
+            items.push(item("Windows".into(), tr("Konrul ek grafik kütüphanesi olmadan Direct3D ile çiziyor; kurulum klasörü küçüldü.")));
+        }
+    }
     let from_airlink = whats_new_forced() || seen.is_empty() || version_parts(&seen) < version_parts("0.5.6");
     if from_airlink {
         items.push(item(tr("AirLink artık Konrul"), tr("Uygulamanın adı değişti; eşleştirmeleriniz ve ayarlarınız olduğu gibi duruyor. Konrul, Anka olarak da bilinen, Türk mitolojisinde kahramanı en uzak yerlere taşıyan dev kuştur.")));

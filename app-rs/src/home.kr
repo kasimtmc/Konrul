@@ -97,7 +97,7 @@ fun Home() {
         val pageTitle = if (cloudIndex >= 0) cloudTabLabel(cloudAccounts, cloudAccounts[cloudIndex]) else tabTitle(tab)
         val panelShape = RoundedCornerShape(if (desktop && app.ready() && !callOpen) 14.dp else 0.dp, 0.dp, 0.dp, 0.dp)
         Scaffold(
-            modifier = Modifier.weight(1f).fillMaxWidth().then(if (desktop) Modifier.clip(panelShape).background(Glass.content(isSystemInDarkTheme()), panelShape) else Modifier),
+            modifier = Modifier.weight(1f).fillMaxWidth().then(if (desktop) Modifier.clip(panelShape).background(Glass.content(konrulDark()), panelShape) else Modifier),
             containerColor = if (desktop) Color.Transparent else MaterialTheme.colorScheme.background,
             topBar = {
                 if (!callOpen) TopAppBar(

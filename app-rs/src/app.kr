@@ -83,13 +83,11 @@ fun Konrul(scope: ApplicationScope) {
             onKeyEvent = { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && !e.isAltPressed && e.key == Key.V &&
                                 appState().windowPasteKey() },
         ) {
-            val dark = isSystemInDarkTheme()
-            // (the system's colors where it has them: KDE's accent, the wallpaper's; else Material's own)
-            val scheme = if (isDynamicColorAvailable()) { if (dark) dynamicDarkColorScheme() else dynamicLightColorScheme() }
-                         else { if (dark) darkColorScheme() else lightColorScheme() }
+            // (the system's colors where it has them and Settings lets it: KDE's accent, the wallpaper's; else Material's own)
+            val scheme = konrulScheme()
             // (the glass shows through: the window's and the screens' own grounds are clear)
             MaterialTheme(colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent)) {
-                GlassWindow(isDynamicColorAvailable(), scheme.background) {
+                GlassWindow(konrulSystemColors(), scheme.background) {
                     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Home() }
                 }
             }
@@ -116,9 +114,8 @@ fun KonrulOnPhone() {
         val entry = systemClipboard.getClipEntryNow()
         appState().syncClipboard(entry?.readPlainText() ?: "", entry?.clipMetadata()?.isSensitive() ?: false)
     }
-    val dark = isSystemInDarkTheme()
-    val scheme = if (isDynamicColorAvailable()) { if (dark) dynamicDarkColorScheme() else dynamicLightColorScheme() }
-                 else { if (dark) darkColorScheme() else lightColorScheme() }
+    val dark = konrulDark()
+    val scheme = konrulScheme()
     // (plyGround's ground under the screens, as Sergi's: its picture under a veil of the theme's background)
     MaterialTheme(colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent)) {
         Box(modifier = Modifier.fillMaxSize()) {

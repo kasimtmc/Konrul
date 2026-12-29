@@ -45,13 +45,13 @@ fun tabIcon(tab: Int): ImageVector = when (tab) {
 @Kompozable
 fun GlassWindow(fromWallpaper: Boolean, wallpaper: Color, content: @Kompozable () -> Unit) {
     val blurred = LocalWindowBackdrop.current.isBlurred
-    Box(modifier = Modifier.fillMaxSize().background(Glass.window(isSystemInDarkTheme(), blurred, fromWallpaper, wallpaper))) { content() }
+    Box(modifier = Modifier.fillMaxSize().background(Glass.window(konrulDark(), blurred, fromWallpaper, wallpaper))) { content() }
 }
 
 // The side bar: the destinations in groups, Settings at the bottom.
 @Kompozable
 fun DesktopSideBar(tab: Int, cloudAccounts: List<CloudAccount>, onSelect: (Int) -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = konrulDark()
     Column(modifier = Modifier.fillMaxHeight().width(SIDE_BAR_WIDTH.dp).background(Glass.sideBar(dark))) {
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
                verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -85,7 +85,7 @@ fun SideBarGroup(title: String) {
 // One destination: its outlined icon (or a cloud's logo) and its name; the selected one on the peach ground.
 @Kompozable
 fun SideBarItem(selected: Boolean, icon: ImageVector?, label: String, logo: String = "", onClick: () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = konrulDark()
     val shape = RoundedCornerShape(10.dp)
     val color = if (selected) Glass.onSelected(dark) else MaterialTheme.colorScheme.onSurface
     Row(modifier = Modifier.fillMaxWidth().clip(shape).background(if (selected) Glass.selected(dark) else Color.Transparent, shape)
