@@ -392,7 +392,7 @@ fn load_whats_new() {
     } else {
         version_parts(&seen) < version_parts(&release_version())
     };
-    // (nothing new to say, an update from 0.6.1 to 0.6.2: no empty card)
+    // (nothing new to say, an update from 0.6.2 to 0.6.3: no empty card)
     let show = show && !whats_new_items().is_empty();
     SETTINGS.with(|s| s.whats_new.set(show));
 }
@@ -408,7 +408,7 @@ impl App {
 }
 
 /// The version What's new's lines are of: shown only in it.
-const WHATS_NEW_VERSION: &str = "0.6.2";
+const WHATS_NEW_VERSION: &str = "0.6.3";
 
 #[derive(Clone, Debug, Default, PartialEq, KotlinProperties)]
 pub struct WhatsNewItem {
