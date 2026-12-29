@@ -50,7 +50,6 @@ pub use updates::*;
 pub use settings::{app_version, can_start_at_login, open_release_notes, set_start_at_login, start_at_login, whats_new_items, WhatsNewItem};
 
 pub use types::*;
-use kompoz::prelude::*;
 use kompoz::runtime::KotlinProperties;
 
 /// The app's state (one per process).

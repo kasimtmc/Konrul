@@ -151,7 +151,8 @@ fun PhoneAppWindows(app: App) {
 fun AppWindowView(app: App, w: AppWindow, state: WindowState) {
     var box by remember { mutableStateOf(IntSize(0, 0)) }
     var last by remember { mutableStateOf(Offset(0f, 0f)) }
-    var typed by remember { mutableStateOf("") }
+    val typedField = rememberTextFieldState()
+    val typed = typedField.text.toString()
     val focus = remember { FocusRequester() }
     val clip = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -215,8 +216,8 @@ fun AppWindowView(app: App, w: AppWindow, state: WindowState) {
             }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = typed, onValueChange = { typed = it }, singleLine = true, label = { Text(tr("Uygulamaya yaz")) }, modifier = Modifier.weight(1f))
-            TextButton(onClick = { app.appInput(w.session, textBody(typed)); typed = "" }, enabled = typed.isNotEmpty()) { Text(tr("Gönder")) }
+            OutlinedTextField(state = typedField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Uygulamaya yaz")) }, modifier = Modifier.weight(1f))
+            TextButton(onClick = { app.appInput(w.session, textBody(typed)); typedField.clearText() }, enabled = typed.isNotEmpty()) { Text(tr("Gönder")) }
             TextButton(onClick = { app.appInput(w.session, "{\"cmd\":\"key\",\"code\":66}") }) { Text("Enter") }
         }
     }
@@ -229,7 +230,8 @@ fun DesktopView(app: App) {
     val frame = app.desktopFrame()
     var box by remember { mutableStateOf(IntSize(0, 0)) }
     var last by remember { mutableStateOf(Offset(0f, 0f)) }
-    var typed by remember { mutableStateOf("") }
+    val typedField = rememberTextFieldState()
+    val typed = typedField.text.toString()
     var held by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -290,11 +292,11 @@ fun DesktopView(app: App) {
             }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = typed, onValueChange = { typed = it }, singleLine = true, label = { Text(tr("Bilgisayara yaz")) },
+            OutlinedTextField(state = typedField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Bilgisayara yaz")) },
                               modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 app.desktopInput(if (held.isNotEmpty()) desktopKey(typed, held) else desktopText(typed))
-                typed = ""
+                typedField.clearText()
                 held = ""
             }, enabled = typed.isNotEmpty()) { Text(tr("Gönder")) }
         }

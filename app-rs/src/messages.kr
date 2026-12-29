@@ -24,7 +24,7 @@ fun MessagesScreen(app: App) {
             Text(app.smsError())
             TextButton(onClick = { app.requestSmsThreads() }) { Text(tr("Tekrar dene")) }
         }
-    } else if (currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(840)) {
+    } else if (currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(840)) {
         // A wide window: the threads and the open one side by side.
         Row(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.width(360.dp).fillMaxHeight()) { ThreadList(app) }
@@ -92,7 +92,8 @@ fun ThreadRow(t: SmsThread, onClick: () -> Unit) {
 fun Conversation(app: App, thread: SmsThread, showBack: Boolean) {
     val messages = app.smsMessages()
     val list = rememberLazyListState()
-    var text by remember { mutableStateOf("") }
+    val textField = rememberTextFieldState()
+    val text = textField.text.toString()
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) list.scrollToItem(messages.size - 1)
     }
@@ -114,8 +115,8 @@ fun Conversation(app: App, thread: SmsThread, showBack: Boolean) {
             items(messages) { m -> Bubble(app, m) }
         }
         Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), label = { Text(tr("Mesaj")) })
-            Tip(tr("Gönder")) { IconButton(onClick = { app.sendSms(thread.address, text); text = "" }, enabled = text.isNotBlank()) {
+            OutlinedTextField(state = textField, modifier = Modifier.weight(1f), label = { Text(tr("Mesaj")) })
+            Tip(tr("Gönder")) { IconButton(onClick = { app.sendSms(thread.address, text); textField.clearText() }, enabled = text.isNotBlank()) {
                 Icon(CoolIcons.Send, contentDescription = tr("Gönder"))
             } }
         }
@@ -153,10 +154,12 @@ fun Bubble(app: App, m: SmsMessage) {
 
 @Kompozable
 fun NewSmsDialog(app: App, onClose: () -> Unit) {
-    var to by remember { mutableStateOf("") }        // what was typed: a name or a number
+    val toField = rememberTextFieldState()
+    val to = toField.text.toString()        // what was typed: a name or a number
     var chosen by remember { mutableStateOf("") }    // the contact picked, its name
     var number by remember { mutableStateOf("") }    // the number it goes to
-    var body by remember { mutableStateOf("") }
+    val bodyField = rememberTextFieldState()
+    val body = bodyField.text.toString()
     // Search the phone's contacts as the user types (once typing pauses).
     LaunchedEffect(to) {
         delay(250)
@@ -168,16 +171,18 @@ fun NewSmsDialog(app: App, onClose: () -> Unit) {
         title = { Text(tr("Yeni mesaj")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = to, onValueChange = { to = it; chosen = ""; number = it }, singleLine = true,
+                // (typing drops the contact picked from the list: its name put in the field leaves it)
+                LaunchedEffect(to) { if (to != chosen) { chosen = ""; number = to } }
+                OutlinedTextField(state = toField, lineLimits = TextFieldLineLimits.SingleLine,
                                   label = { Text(tr("Kişi ya da numara")) }, modifier = Modifier.fillMaxWidth())
                 if (chosen.isNotEmpty()) {
                     Text("$chosen · $number", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 } else {
                     for (c in results.take(5)) {
-                        ContactRow(c, onClick = { chosen = c.name; number = c.number; to = c.name })
+                        ContactRow(c, onClick = { chosen = c.name; number = c.number; toField.setTextAndPlaceCursorAtEnd(c.name) })
                     }
                 }
-                OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text(tr("Mesaj")) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(state = bodyField, label = { Text(tr("Mesaj")) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {

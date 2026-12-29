@@ -174,7 +174,8 @@ fun OtherAppsCard(app: App) {
 fun ApiAppLimits(app: App, a: ApiAppEntry) {
     val cs = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
-    var folder by remember { mutableStateOf("") }
+    val folderField = rememberTextFieldState()
+    val folder = folderField.text.toString()
     Column(modifier = Modifier.fillMaxWidth().padding(start = 12.dp)) {
         TextButton(onClick = { open = !open }) {
             Text(if (a.devices.isEmpty() && a.folders.isEmpty()) tr("Sınırlar: yok") else tr("Sınırlar: var"))
@@ -196,10 +197,10 @@ fun ApiAppLimits(app: App, a: ApiAppEntry) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = folder, onValueChange = { folder = it }, singleLine = true, modifier = Modifier.weight(1f),
+                OutlinedTextField(state = folderField, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.weight(1f),
                                   placeholder = { Text("/storage/emulated/0/DCIM") })
                 Spacer(modifier = Modifier.width(8.dp))
-                OutlinedButton(onClick = { app.addApiAppFolder(a.id, folder); folder = "" }) { Text(tr("Ekle")) }
+                OutlinedButton(onClick = { app.addApiAppFolder(a.id, folder); folderField.clearText() }) { Text(tr("Ekle")) }
             }
             Text(tr("Klasörün o cihazdaki tam yolu."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
@@ -863,8 +864,10 @@ fun AdvancedModeCard(app: App) {
                 Text(app.advancedStatus(), style = MaterialTheme.typography.bodySmall,
                      color = if (app.advancedReady()) Color(0xFF2E7D32) else cs.primary)
             }
-            OutlinedTextField(value = app.advancedPort(), onValueChange = { app.setAdvancedPort(it) },
-                              singleLine = true, label = { Text(tr("Kablosuz hata ayıklama portu (isteğe bağlı)")) },
+            val portField = rememberTextFieldState(app.advancedPort())
+            val port = portField.text.toString()
+            LaunchedEffect(port) { if (port != app.advancedPort()) app.setAdvancedPort(port) }
+            OutlinedTextField(state = portField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Kablosuz hata ayıklama portu (isteğe bağlı)")) },
                               modifier = Modifier.fillMaxWidth())
             Text(tr("Bağlantı bulunamazsa Android > Kablosuz hata ayıklama ekranındaki IP:port değerinin yalnızca portunu girin."),
                  style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)

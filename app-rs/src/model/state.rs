@@ -514,7 +514,6 @@ fn handle_event(s: &State, e: Event) {
             super::desktop_view::media_stopped(&peer_id, &name);
             super::screen::media_stopped(s, &peer_id, &name);
         }
-        _ => {}
     }
 }
 

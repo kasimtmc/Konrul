@@ -45,6 +45,8 @@ fn kotlin_void(method: &'static str, args: &[ArgOf<'_>]) {
     let _ = (method, args);
 }
 
+// (read only by Android's bridge call)
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 enum ArgOf<'s> {
     Str(&'s str),
     Bool(bool),

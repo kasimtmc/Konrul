@@ -181,10 +181,12 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
     LaunchedEffect(incoming != null, activeCall != null) {
         if (incoming != null || activeCall != null) panelTab = TRAY_CALLS
     }
-    var query by remember { mutableStateOf("") }
+    val queryField = rememberTextFieldState()
+    val query = queryField.text.toString()
     var replyThread by remember { mutableStateOf("") }
     var replyKey by remember { mutableStateOf("") }  // the notification being answered
-    var replyText by remember { mutableStateOf("") }
+    val replyTextField = rememberTextFieldState()
+    val replyText = replyTextField.text.toString()
     // Ctrl+V sends what is copied (files, else text) to the chosen device: the panel closes when
     // anything else is clicked, so dragging onto it can't work.
     var chosen by remember { mutableStateOf("") }
@@ -377,7 +379,7 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().clickable(enabled = n.canReply, onClick = {
                             replyKey = if (replyKey == n.key) "" else n.key
-                            replyText = ""
+                            replyTextField.clearText()
                         }).padding(4.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${n.app} · ${clockTime(n.time)}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
@@ -392,12 +394,12 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
                     }
                     if (n.canReply && replyKey == n.key) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, singleLine = true, label = { Text(tr("Yanıt")) },
+                            OutlinedTextField(state = replyTextField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Yanıt")) },
                                               modifier = Modifier.weight(1f))
                             Tip(tr("Gönder")) { IconButton(onClick = {
                                     app.replyPhoneNotification(n, replyText)
                                     replyKey = ""
-                                    replyText = ""
+                                    replyTextField.clearText()
                                 }, enabled = replyText.isNotBlank()) { Icon(CoolIcons.Send, contentDescription = tr("Gönder")) } }
                         }
                     }
@@ -411,7 +413,7 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().clickable(onClick = {
                             replyThread = if (replyThread == t.address) "" else t.address
-                            replyText = ""
+                            replyTextField.clearText()
                         }).padding(4.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         CallAvatar(t.title(), 32)
                         Spacer(modifier = Modifier.width(10.dp))
@@ -424,12 +426,12 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
                     }
                     if (replyThread == t.address) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, singleLine = true, label = { Text(tr("Yanıt")) },
+                            OutlinedTextField(state = replyTextField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Yanıt")) },
                                               modifier = Modifier.weight(1f))
                             Tip(tr("Gönder")) { IconButton(onClick = {
                                     app.sendSms(t.address, replyText)
                                     replyThread = ""
-                                    replyText = ""
+                                    replyTextField.clearText()
                                 }, enabled = replyText.isNotBlank()) { Icon(CoolIcons.Send, contentDescription = tr("Gönder")) } }
                         }
                     }
@@ -460,10 +462,8 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
         // Contacts
         if (shownTab == TRAY_CONTACTS) {
             item {
-                OutlinedTextField(value = query, onValueChange = {
-                        query = it
-                        if (it.length >= 2) app.searchContacts(it)
-                    }, singleLine = true, label = { Text(tr("Kişi ya da numara ara")) }, modifier = Modifier.fillMaxWidth())
+                LaunchedEffect(query) { if (query.length >= 2) app.searchContacts(query) }
+                OutlinedTextField(state = queryField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Kişi ya da numara ara")) }, modifier = Modifier.fillMaxWidth())
             }
             if (query.length >= 2) {
                 items(app.contactResults().take(5)) { c ->
@@ -476,16 +476,16 @@ fun TrayPanel(app: App, onExit: () -> Unit, onOpenApp: () -> Unit) {
                                  color = cs.onSurfaceVariant)
                         }
                         Tip(tr("Ara")) { IconButton(onClick = { app.dial(c.number) }) { Icon(AppIcons.Phone, contentDescription = tr("Ara")) } }
-                        Tip(tr("Mesaj")) { IconButton(onClick = { replyThread = c.number; replyText = "" }) { Icon(AppIcons.Sms, contentDescription = tr("Mesaj")) } }
+                        Tip(tr("Mesaj")) { IconButton(onClick = { replyThread = c.number; replyTextField.clearText() }) { Icon(AppIcons.Sms, contentDescription = tr("Mesaj")) } }
                     }
                     if (replyThread == c.number) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, singleLine = true, label = { Text(tr("Mesaj")) },
+                            OutlinedTextField(state = replyTextField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Mesaj")) },
                                               modifier = Modifier.weight(1f))
                             Tip(tr("Gönder")) { IconButton(onClick = {
                                     app.sendSms(c.number, replyText)
                                     replyThread = ""
-                                    replyText = ""
+                                    replyTextField.clearText()
                                 }, enabled = replyText.isNotBlank()) { Icon(CoolIcons.Send, contentDescription = tr("Gönder")) } }
                         }
                     }

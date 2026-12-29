@@ -36,7 +36,8 @@ fun TransfersScreen(app: App) {
     val cs = MaterialTheme.colorScheme
     val files = app.fileHistory()
     val grid = app.filesGrid()
-    var query by remember { mutableStateOf("") }
+    val queryField = rememberTextFieldState()
+    val query = queryField.text.toString()
     if (files.isEmpty()) {
         EmptyState(AppIcons.Folder, tr("Dosya geçmişi boş"), tr("Eşleşmiş cihazlarla gönderdiğiniz ve aldığınız dosyalar burada görünür."))
         return
@@ -45,12 +46,12 @@ fun TransfersScreen(app: App) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxWidth().wrapContentWidth().widthIn(0.dp, 1100.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true, label = { Text(tr("Dosyalarda ara")) },
+            OutlinedTextField(state = queryField, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(tr("Dosyalarda ara")) },
                               modifier = Modifier.weight(1f),
                               leadingIcon = { Icon(CoolIcons.Search, contentDescription = null) },
                               trailingIcon = {
                                   if (query.isNotEmpty()) {
-                                      Tip(tr("Aramayı temizle")) { IconButton(onClick = { query = "" }) { Icon(CoolIcons.Close, contentDescription = tr("Aramayı temizle")) } }
+                                      Tip(tr("Aramayı temizle")) { IconButton(onClick = { queryField.clearText() }) { Icon(CoolIcons.Close, contentDescription = tr("Aramayı temizle")) } }
                                   }
                               })
             Spacer(modifier = Modifier.width(8.dp))

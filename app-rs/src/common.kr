@@ -78,7 +78,7 @@ fun Tip(text: String, content: @Kompozable () -> Unit) {
         content()
     } else {
         TooltipBox(
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
             tooltip = { PlainTooltip { Text(text) } },
             state = rememberTooltipState(),
         ) { content() }
