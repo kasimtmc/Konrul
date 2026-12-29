@@ -22,5 +22,5 @@ package unzip "$zip" "$stage"
 thumb="$(package sha1 "$stage/Konrul/shell/konrul-sign.cer")"
 # (C locale: under a Turkish one makensis lowercases "/IfNDef" with a dotless ı and rejects its own headers)
 LC_ALL=C makensis -V2 -DVERSION="$version" -DSOURCE="$stage/Konrul" -DOUTFILE="$out" -DCERT_THUMB="$thumb" \
-    "$root/app/packaging/windows/installer.nsi"
+    "$root/packaging/windows/installer.nsi"
 ls -la "$out"

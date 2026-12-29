@@ -207,47 +207,46 @@ Devices find each other with mDNS. You pair two devices once by comparing a 6-di
 
 Builds for Linux (AppImage, .deb, Arch Linux .pkg.tar.zst, Flatpak, tar.gz), Windows (installer, portable zip) and Android (APK) are on the [Releases](https://github.com/kasimtmc/Konrul/releases) page.
 
-**Windows 11's new right-click menu.** For **Send with Konrul** and **Paste from Konrul** to show in Windows 11's new menu, Konrul registers a small package signed with Konrul's own certificate (`CN=AirLink`, SHA-1 thumbprint `EFD7E178E14AB8275F8C3FB1553C53BD033464FD`; the public certificate is [`app/packaging/windows/shell/airlink-sign.cer`](app/packaging/windows/shell/airlink-sign.cer)). Windows installs such a package only when it trusts its certificate, so the installer asks first: if you say yes, it adds the certificate to the computer's **Trusted People** store, which needs administrator permission once. That store only lets packages signed with it install; it is not a root certificate and grants trust to nothing else. If you say no, nothing else changes: the entries stay in the classic menu (**Show more options**), and they show in the new menu too when Developer Mode is on. To decide again later, run the installer again; to take the trust back, remove "AirLink" (the certificate's name) from Trusted People in `certlm.msc`.
+**Windows 11's new right-click menu.** For **Send with Konrul** and **Paste from Konrul** to show in Windows 11's new menu, Konrul registers a small package signed with Konrul's own certificate (`CN=AirLink`, SHA-1 thumbprint `EFD7E178E14AB8275F8C3FB1553C53BD033464FD`; the public certificate is [`packaging/windows/shell/konrul-sign.cer`](packaging/windows/shell/konrul-sign.cer)). Windows installs such a package only when it trusts its certificate, so the installer asks first: if you say yes, it adds the certificate to the computer's **Trusted People** store, which needs administrator permission once. That store only lets packages signed with it install; it is not a root certificate and grants trust to nothing else. If you say no, nothing else changes: the entries stay in the classic menu (**Show more options**), and they show in the new menu too when Developer Mode is on. To decide again later, run the installer again; to take the trust back, remove "AirLink" (the certificate's name) from Trusted People in `certlm.msc`.
 
 ## Layout
 
 ```
 core/airlink-core   Rust core library: protocol, discovery, pairing, transfers, messages, media streams
-core/airlink-capi   C API over the core (include/airlink.h), used by the app
 core/airlink-adb    Android wireless-debugging client for advanced mode (pairing, shell)
 core/airlink-cloud  Cloud drives: OneDrive, Dropbox and Google Drive over their web APIs
 core/airlink-mount  Cloud drives in the file manager: FUSE on Linux, the Cloud Files API on Windows
 core/airlink-desktop  This computer's screen and input, shared with a phone
 core/airlink-vinput Virtual mouse, keyboard and DualSense-like gamepad (uinput, SendInput, ViGEmBus)
 core/airlink-cli    Command-line tool for development and testing
-app/                The app: one C++20 code base for Linux, Windows and Android, with a Kompoz UI
-app/android         Android Gradle project (Kotlin, package com.plyg.airlink), including the privileged helper
-app/packaging       Desktop integration (menu entry, file manager menus)
+app-rs/             The app: one Rust code base for Linux, Windows and Android, with a KompozR UI
+app-rs/android      Android Gradle project (Kotlin, package com.plyg.airlink), including the privileged helper
+packaging/          Desktop integration (menu entry, file manager menus, panel widget, Flatpak, Windows installer)
 docs/protocol.md    Wire protocol
 ```
 
-The UI is built with [Kompoz](https://github.com/kasimtmc/kompoz), a Compose-style UI toolkit for C++. Once [KompozR](https://github.com/kasimtmc/KompozR), a declarative, cross-platform UI and application framework for Rust, is ready, the UI will move to Rust.
+The UI is built with [KompozR](https://github.com/kasimtmc/KompozR), a declarative, cross-platform UI and application framework for Rust. All of Konrul, interface and core alike, is Rust.
 
 ## Building
 
-You need a Kompoz checkout next to Konrul at `../kompoz`. If it is somewhere else, pass `-DKOMPOZ_DIR=...`.
+You need Rust (stable). Cargo fetches KompozR by its tag.
 
 ### Linux
 
 Install the development packages for PipeWire and PulseAudio's simple API (`libpipewire-0.3-dev`, `libpulse-dev` on Debian-based systems), plus BlueZ, WirePlumber, `bluetoothctl` and `pactl` for call audio.
 
 ```bash
-cmake -S app -B app/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build app/build
+cargo build --release -p konrul
 ```
 
 ```bash
-./app/build/konrul
+./target/release/konrul
 ```
 
 To add an application menu entry, "Open with" for any file, and "Send with Konrul" to the Dolphin and GNOME Files menus:
 
 ```bash
-app/packaging/linux/install.sh
+packaging/linux/install.sh
 ```
 
 Run `install.sh --uninstall` to remove them again.
@@ -256,12 +255,12 @@ To start Konrul when you log in, turn on **Start at login** in Settings. It adds
 
 #### KDE Plasma panel widget
 
-On Plasma 6, `install.sh` also installs the Konrul panel widget (`app/packaging/linux/plasmoid`, id `dev.airlink.panel`) when `kpackagetool6` is available. It puts Konrul on the panel as an icon of its own: a click opens Konrul's tray panel under the icon (or starts Konrul), and the icon takes the tray icon's colors (blue starting, green connected, orange no devices, grey paused or not running, red error), read from `$XDG_RUNTIME_DIR/airlink.status` (for the Flatpak, `$XDG_RUNTIME_DIR/app/com.plyg.AirLink/airlink.status`).
+On Plasma 6, `install.sh` also installs the Konrul panel widget (`packaging/linux/plasmoid`, id `dev.airlink.panel`) when `kpackagetool6` is available. It puts Konrul on the panel as an icon of its own: a click opens Konrul's tray panel under the icon (or starts Konrul), and the icon takes the tray icon's colors (blue starting, green connected, orange no devices, grey paused or not running, red error), read from `$XDG_RUNTIME_DIR/airlink.status` (for the Flatpak, `$XDG_RUNTIME_DIR/app/com.plyg.AirLink/airlink.status`).
 
-The widget runs the binary `install.sh` was given (default `app/build/konrul`); pass another path to point it elsewhere, and run `install.sh` again after moving the build:
+The widget runs the binary `install.sh` was given (default `target/release/konrul`); pass another path to point it elsewhere, and run `install.sh` again after moving the build:
 
 ```bash
-app/packaging/linux/install.sh /path/to/konrul
+packaging/linux/install.sh /path/to/konrul
 ```
 
 Then right-click the panel, choose **Add Widgets…** and drag **Konrul** onto it. If it isn't listed yet, restart the Plasma shell:
@@ -275,7 +274,7 @@ Releases include the widget as `Konrul-<version>.plasmoid`, for the AppImage, th
 To package the widget for another machine with a fixed binary path instead (the path is filled in when it is packaged):
 
 ```bash
-widget=$(mktemp -d) && cp -r app/packaging/linux/plasmoid/. "$widget" && \
+widget=$(mktemp -d) && cp -r packaging/linux/plasmoid/. "$widget" && \
   sed -i "s|@AIRLINK_BIN@|/path/to/konrul|" "$widget/contents/ui/main.qml" && \
   (cd "$widget" && python3 -m zipfile -c "$OLDPWD/AirLink.plasmoid" metadata.json contents) && rm -rf "$widget"
 ```
@@ -291,22 +290,21 @@ rustup target add x86_64-pc-windows-gnu
 ```
 
 ```bash
-cmake -S app -B app/build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=../kompoz/cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build app/build-windows
+scripts/release/build-windows.sh
 ```
 
-`konrul.exe` needs nothing beside it to run: it draws with Direct3D 11 (WARP in virtual machines and Remote Desktop sessions) and its fonts are inside it. `scripts/release/build-windows.sh` builds it with `konrul_shell.dll` (Windows 11's right-click menu) and makes the portable zip. If multicast discovery cannot cross the virtual network, use **Pair by IP address** in the Devices tab and enter the other device's IP and Konrul port. On first start, Konrul adds "Send with Konrul" to Explorer's right-click menu and to the "Send to" menu, for the current user only. **Start at login** in Settings adds Konrul to the current user's `Run` key with `--background`, so it starts in the tray; the packaged install starts through its `konrul-pkg` alias. `konrul.exe --unregister` removes the menus and the `Run` entry.
+It builds `konrul.exe` with `konrul_shell.dll` (Windows 11's right-click menu) and makes the portable zip in `dist/`. `konrul.exe` needs nothing beside it to run: it draws with Direct3D 11 (WARP in virtual machines and Remote Desktop sessions) and its fonts are inside it. If multicast discovery cannot cross the virtual network, use **Pair by IP address** in the Devices tab and enter the other device's IP and Konrul port. On first start, Konrul adds "Send with Konrul" to Explorer's right-click menu and to the "Send to" menu, for the current user only. **Start at login** in Settings adds Konrul to the current user's `Run` key with `--background`, so it starts in the tray; the packaged install starts through its `konrul-pkg` alias. `konrul.exe --unregister` removes the menus and the `Run` entry.
 
 ### Android
 
 Requirements:
 
 - NDK 29.0.14206865
-- SDK CMake 4.1.2
 - `cargo-ndk`
 - the Rust target `aarch64-linux-android`
 
 ```bash
-cd app/android && ./gradlew installDebug
+cd app-rs/android && ./gradlew installGithubDebug
 ```
 
 The Android app ID is `com.plyg.airlink`. An older `dev.airlink.airlink` install has a separate app identity; pair devices again if its local data is unavailable.
@@ -391,4 +389,4 @@ Konrul's code is source-available under the [Sustainable Use License 1.0](LICENS
 - Commercial redistribution or offering Konrul to others as a paid product or service needs a separate written license from Kasim.
 - Forks and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Forks must use their own name and branding; see [TRADEMARKS.md](TRADEMARKS.md).
 
-Third-party components keep their own licenses (Kompoz: Apache 2.0, OpenH264 and ANGLE: BSD, Rust crates: mostly MIT/Apache 2.0). For permission beyond the community license, contact [Kasim](https://github.com/kasimtmc).
+Third-party components keep their own licenses (KompozR: Apache 2.0, OpenH264: BSD, Rust crates: mostly MIT/Apache 2.0). For permission beyond the community license, contact [Kasim](https://github.com/kasimtmc).

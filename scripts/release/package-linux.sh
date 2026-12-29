@@ -11,7 +11,7 @@ build="${1:-$root/target/linux-dist}"
 version="$(cat "$root/VERSION")"
 dist="$root/dist"
 tools="$dist/.tools"
-linux="$root/app/packaging/linux"
+linux="$root/packaging/linux"
 mkdir -p "$dist" "$tools"
 [[ -x "$build/konrul" ]] || { echo "Build first: $build/konrul" >&2; exit 1; }
 

@@ -77,28 +77,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "airlink-capi"
-version = "0.6.2"
-dependencies = [
- "airlink-adb",
- "airlink-cloud",
- "airlink-core",
- "airlink-desktop",
- "airlink-mount",
- "airlink-remote",
- "airlink-update",
- "anyhow",
- "image",
- "libc",
- "openh264",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "airlink-cli"
 version = "0.6.2"
 dependencies = [

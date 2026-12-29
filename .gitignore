@@ -4,14 +4,10 @@ build/
 *.iml
 .idea/
 .vscode/
-app/build/
-app/build-windows/
-app/android/.kotlin/
 app-rs/android/.kotlin/
 # (the Android SDK's folder on this computer)
 local.properties
 .gradle/
-app/build-*/
 /dist/
 
 # Promo drafts and media, kept local

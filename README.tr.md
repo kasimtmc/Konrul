@@ -207,47 +207,46 @@ Cihazlar birbirini mDNS ile bulur. İki cihazı, iki ekranda da görünen 6 hane
 
 Linux (AppImage, .deb, Arch Linux .pkg.tar.zst, Flatpak, tar.gz), Windows (kurulum dosyası, taşınabilir zip) ve Android (APK) derlemeleri [Sürümler](https://github.com/kasimtmc/Konrul/releases) sayfasındadır.
 
-**Windows 11'in yeni sağ tık menüsü.** **Konrul ile gönder** ve **Konrul'dan yapıştır**'ın Windows 11'in yeni menüsünde görünmesi için Konrul, kendi sertifikasıyla imzalanmış küçük bir paket kaydeder (`CN=AirLink`, SHA-1 parmak izi `EFD7E178E14AB8275F8C3FB1553C53BD033464FD`; açık sertifika [`app/packaging/windows/shell/airlink-sign.cer`](app/packaging/windows/shell/airlink-sign.cer)). Windows böyle bir paketi ancak sertifikasına güveniyorsa kurar; bu yüzden kurulum önce sorar. Evet derseniz sertifikayı bilgisayarın **Güvenilir Kişiler** deposuna ekler; bunun için bir kez yönetici izni gerekir. Bu depo yalnızca onunla imzalanmış paketlerin kurulmasına izin verir; kök sertifika değildir, başka hiçbir şeye güven vermez. Hayır derseniz başka bir şey değişmez: girişler klasik menüde (**Diğer seçenekleri göster**) kalır, Geliştirici Modu açıksa yeni menüde de görünür. Sonra yeniden karar vermek için kurulumu yeniden çalıştırın; güveni geri almak için `certlm.msc`'de Güvenilir Kişiler'den "AirLink" sertifikasını silin.
+**Windows 11'in yeni sağ tık menüsü.** **Konrul ile gönder** ve **Konrul'dan yapıştır**'ın Windows 11'in yeni menüsünde görünmesi için Konrul, kendi sertifikasıyla imzalanmış küçük bir paket kaydeder (`CN=AirLink`, SHA-1 parmak izi `EFD7E178E14AB8275F8C3FB1553C53BD033464FD`; açık sertifika [`packaging/windows/shell/konrul-sign.cer`](packaging/windows/shell/konrul-sign.cer)). Windows böyle bir paketi ancak sertifikasına güveniyorsa kurar; bu yüzden kurulum önce sorar. Evet derseniz sertifikayı bilgisayarın **Güvenilir Kişiler** deposuna ekler; bunun için bir kez yönetici izni gerekir. Bu depo yalnızca onunla imzalanmış paketlerin kurulmasına izin verir; kök sertifika değildir, başka hiçbir şeye güven vermez. Hayır derseniz başka bir şey değişmez: girişler klasik menüde (**Diğer seçenekleri göster**) kalır, Geliştirici Modu açıksa yeni menüde de görünür. Sonra yeniden karar vermek için kurulumu yeniden çalıştırın; güveni geri almak için `certlm.msc`'de Güvenilir Kişiler'den "AirLink" sertifikasını silin.
 
 ## Yapı
 
 ```
 core/airlink-core   Rust çekirdek kütüphane: protokol, keşif, eşleştirme, aktarımlar, mesajlar, medya akışları
-core/airlink-capi   Çekirdeğin C arayüzü (include/airlink.h); uygulama bunu kullanır
 core/airlink-adb    Gelişmiş mod için Android kablosuz hata ayıklama istemcisi (eşleştirme, kabuk)
 core/airlink-cloud  Bulut sürücüleri: OneDrive, Dropbox ve Google Drive, web API'leri üzerinden
 core/airlink-mount  Bulut sürücüleri dosya yöneticisinde: Linux'ta FUSE, Windows'ta Cloud Files API
 core/airlink-desktop  Bu bilgisayarın ekranı ve girdisi, telefonla paylaşım
 core/airlink-vinput Sanal fare, klavye ve DualSense benzeri kumanda (uinput, SendInput, ViGEmBus)
 core/airlink-cli    Geliştirme ve test için komut satırı aracı
-app/                Uygulama: Linux, Windows ve Android için tek C++20 kod tabanı, Kompoz arayüzü
-app/android         Android Gradle projesi (Kotlin, paket com.plyg.airlink); gelişmiş modun yetkili yardımcısı da burada
-app/packaging       Masaüstü entegrasyonu (menü girdisi, dosya yöneticisi menüleri)
+app-rs/             Uygulama: Linux, Windows ve Android için tek Rust kod tabanı, KompozR arayüzü
+app-rs/android      Android Gradle projesi (Kotlin, paket com.plyg.airlink); gelişmiş modun yetkili yardımcısı da burada
+packaging/          Masaüstü entegrasyonu (menü girdisi, dosya yöneticisi menüleri, panel bileşeni, Flatpak, Windows kurucusu)
 docs/protocol.md    Ağ protokolü
 ```
 
-Arayüz, C++ için Compose tarzı bir arayüz kütüphanesi olan [Kompoz](https://github.com/kasimtmc/kompoz) ile yazılıyor. Rust için bildirimsel, platformlar arası bir arayüz ve uygulama çatısı olan [KompozR](https://github.com/kasimtmc/KompozR) hazır olduğunda arayüz Rust'a taşınacak.
+Arayüz, Rust için bildirimsel, platformlar arası bir arayüz ve uygulama çatısı olan [KompozR](https://github.com/kasimtmc/KompozR) ile yazılıyor. Konrul'un arayüzü de çekirdeği de tamamen Rust.
 
 ## Derleme
 
-Konrul'un yanında `../kompoz` konumunda bir Kompoz kopyası gerekir. Başka bir yerdeyse `-DKOMPOZ_DIR=...` verin.
+Rust (stable) gerekir. KompozR'ı Cargo etiketinden kendisi indirir.
 
 ### Linux
 
 PipeWire ve PulseAudio simple API geliştirme paketlerini kurun (Debian tabanlı sistemlerde `libpipewire-0.3-dev`, `libpulse-dev`). Arama sesi için ayrıca BlueZ, WirePlumber, `bluetoothctl` ve `pactl` gerekir.
 
 ```bash
-cmake -S app -B app/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build app/build
+cargo build --release -p konrul
 ```
 
 ```bash
-./app/build/konrul
+./target/release/konrul
 ```
 
 Uygulama menüsü girdisi, her dosya için "Birlikte aç" ve Dolphin ile GNOME Dosyalar menülerine "Konrul ile gönder" eklemek için:
 
 ```bash
-app/packaging/linux/install.sh
+packaging/linux/install.sh
 ```
 
 Kaldırmak için `install.sh --uninstall` çalıştırın.
@@ -256,12 +255,12 @@ Oturum açınca Konrul'un başlaması için Ayarlar'da **Oturum açılınca baş
 
 #### KDE Plasma panel bileşeni
 
-Plasma 6'da `kpackagetool6` varsa `install.sh` Konrul panel bileşenini de kurar (`app/packaging/linux/plasmoid`, kimliği `dev.airlink.panel`). Bileşen Konrul'u panele kendi simgesi olarak ekler: tıklanınca Konrul'un tepsi paneli simgenin altında açılır (Konrul kapalıysa başlar). Simge tepsi simgesinin renklerini alır (başlatılıyor mavi, bağlı yeşil, cihaz yok turuncu, duraklatıldı ya da çalışmıyor gri, hata kırmızı); durumu `$XDG_RUNTIME_DIR/airlink.status` dosyasından okur (Flatpak'ta `$XDG_RUNTIME_DIR/app/com.plyg.AirLink/airlink.status`).
+Plasma 6'da `kpackagetool6` varsa `install.sh` Konrul panel bileşenini de kurar (`packaging/linux/plasmoid`, kimliği `dev.airlink.panel`). Bileşen Konrul'u panele kendi simgesi olarak ekler: tıklanınca Konrul'un tepsi paneli simgenin altında açılır (Konrul kapalıysa başlar). Simge tepsi simgesinin renklerini alır (başlatılıyor mavi, bağlı yeşil, cihaz yok turuncu, duraklatıldı ya da çalışmıyor gri, hata kırmızı); durumu `$XDG_RUNTIME_DIR/airlink.status` dosyasından okur (Flatpak'ta `$XDG_RUNTIME_DIR/app/com.plyg.AirLink/airlink.status`).
 
-Bileşen, `install.sh`'e verilen programı çalıştırır (varsayılan `app/build/konrul`). Başka bir yol için onu verin; derlemeyi taşıdıktan sonra `install.sh`'i yeniden çalıştırın:
+Bileşen, `install.sh`'e verilen programı çalıştırır (varsayılan `target/release/konrul`). Başka bir yol için onu verin; derlemeyi taşıdıktan sonra `install.sh`'i yeniden çalıştırın:
 
 ```bash
-app/packaging/linux/install.sh /yol/airlink
+packaging/linux/install.sh /yol/airlink
 ```
 
 Ardından panele sağ tıklayıp **Bileşen Ekle…**'yi seçin ve **Konrul**'i panele sürükleyin. Listede görünmüyorsa Plasma kabuğunu yeniden başlatın:
@@ -275,7 +274,7 @@ Sürümlerde bileşen AppImage, tar.gz ve Flatpak için `Konrul-<sürüm>.plasmo
 Bileşeni başka bir bilgisayar için programın yolu sabit olarak paketlemek için (yol paketlerken yazılır):
 
 ```bash
-widget=$(mktemp -d) && cp -r app/packaging/linux/plasmoid/. "$widget" && \
+widget=$(mktemp -d) && cp -r packaging/linux/plasmoid/. "$widget" && \
   sed -i "s|@AIRLINK_BIN@|/yol/airlink|" "$widget/contents/ui/main.qml" && \
   (cd "$widget" && python3 -m zipfile -c "$OLDPWD/AirLink.plasmoid" metadata.json contents) && rm -rf "$widget"
 ```
@@ -291,22 +290,21 @@ rustup target add x86_64-pc-windows-gnu
 ```
 
 ```bash
-cmake -S app -B app/build-windows -G Ninja -DCMAKE_TOOLCHAIN_FILE=../kompoz/cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release && cmake --build app/build-windows
+scripts/release/build-windows.sh
 ```
 
-`konrul.exe` çalışmak için yanında başka bir şeye ihtiyaç duymaz: Direct3D 11 ile çizer (sanal makinelerde ve Uzak Masaüstü oturumlarında WARP ile), yazı tipleri de içindedir. `scripts/release/build-windows.sh` onu `konrul_shell.dll` (Windows 11'in sağ tık menüsü) ile birlikte derler ve taşınabilir zip'i oluşturur. Çoklu yayın keşfi sanal ağı geçemiyorsa Cihazlar sekmesindeki **IP adresiyle eşleştir** alanına diğer cihazın IP adresini ve Konrul portunu girin. İlk açılışta, yalnızca o kullanıcı için, Explorer'ın sağ tık menüsüne ve "Gönder" menüsüne "Konrul ile gönder" ekler. Ayarlar'daki **Oturum açılınca başlat** anahtarı Konrul'u kullanıcının `Run` anahtarına `--background` ile ekler, böylece sistem tepsisinde başlar; paketli kurulum `konrul-pkg` kısayoluyla başlar. `konrul.exe --unregister` menüleri ve `Run` girdisini kaldırır.
+Betik `konrul.exe`'yi `konrul_shell.dll` (Windows 11'in sağ tık menüsü) ile birlikte derler ve taşınabilir zip'i `dist/` klasörüne koyar. `konrul.exe` çalışmak için yanında başka bir şeye ihtiyaç duymaz: Direct3D 11 ile çizer (sanal makinelerde ve Uzak Masaüstü oturumlarında WARP ile), yazı tipleri de içindedir. Çoklu yayın keşfi sanal ağı geçemiyorsa Cihazlar sekmesindeki **IP adresiyle eşleştir** alanına diğer cihazın IP adresini ve Konrul portunu girin. İlk açılışta, yalnızca o kullanıcı için, Explorer'ın sağ tık menüsüne ve "Gönder" menüsüne "Konrul ile gönder" ekler. Ayarlar'daki **Oturum açılınca başlat** anahtarı Konrul'u kullanıcının `Run` anahtarına `--background` ile ekler, böylece sistem tepsisinde başlar; paketli kurulum `konrul-pkg` kısayoluyla başlar. `konrul.exe --unregister` menüleri ve `Run` girdisini kaldırır.
 
 ### Android
 
 Gerekenler:
 
 - NDK 29.0.14206865
-- SDK CMake 4.1.2
 - `cargo-ndk`
 - Rust hedefi `aarch64-linux-android`
 
 ```bash
-cd app/android && ./gradlew installDebug
+cd app-rs/android && ./gradlew installGithubDebug
 ```
 
 Android uygulama kimliği `com.plyg.airlink`. Eski `dev.airlink.airlink` kurulumu ayrı bir uygulamadır; yerel verisi yoksa cihazları yeniden eşleştirin.
@@ -387,4 +385,4 @@ Konrul'un kaynak kodu [Sustainable Use License 1.0](LICENSE) ile erişime açık
 - Ticari yeniden dağıtım veya Konrul'u ücretli ürün ya da hizmet olarak başkalarına sunmak için Kasim'den ayrı bir yazılı lisans gerekir.
 - Çatallar ve çekme istekleri memnuniyetle karşılanır; bkz. [CONTRIBUTING.md](CONTRIBUTING.md). Çatallar kendi adını ve görsel kimliğini kullanmalıdır; bkz. [TRADEMARKS.md](TRADEMARKS.md).
 
-Üçüncü taraf bileşenler kendi lisanslarını korur (Kompoz: Apache 2.0, OpenH264 ve ANGLE: BSD, Rust paketleri: çoğunlukla MIT/Apache 2.0). Topluluk lisansının dışındaki izinler için [Kasim](https://github.com/kasimtmc) ile iletişime geçin.
+Üçüncü taraf bileşenler kendi lisanslarını korur (KompozR: Apache 2.0, OpenH264: BSD, Rust paketleri: çoğunlukla MIT/Apache 2.0). Topluluk lisansının dışındaki izinler için [Kasim](https://github.com/kasimtmc) ile iletişime geçin.

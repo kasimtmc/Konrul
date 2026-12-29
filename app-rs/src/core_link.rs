@@ -697,7 +697,7 @@ pub fn sms_refresh_in(ms: u64) {
     });
 }
 
-/// This computer's screen, shared with one paired device at a time (the C++ app's airlink-capi desktop.rs): frames on
+/// This computer's screen, shared with one paired device at a time: frames on
 /// the media stream "desktop", the device's desktop.input played here, and the device told how it goes
 /// (desktop.started, desktop.stopped).
 #[cfg(not(target_os = "android"))]
@@ -826,7 +826,7 @@ pub mod desktop {
     }
 }
 
-/// Cloud drives (airlink-cloud, as airlink-capi's cloud.rs for the C++ app): each operation runs on the core's
+/// Cloud drives (airlink-cloud): each operation runs on the core's
 /// runtime and ends as OpResult::Cloud; transfers tell CloudProgress, sign-in CloudAuth. Not on Android (the
 /// providers' own apps reach their drives there).
 pub mod cloud {

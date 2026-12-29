@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Konrul on KompozR: the C++ app's manifest (app/android/app/src/main), its UI now libkonrul.so's. -->
+    <!-- Konrul on KompozR: its UI is libkonrul.so's. -->
 
     <!-- KompozR draws with Vulkan 1.1. -->
     <uses-feature

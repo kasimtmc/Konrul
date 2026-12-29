@@ -59,7 +59,7 @@ if [ -n "${1:-}" ]; then
 elif [ -x "$here/../konrul" ]; then
     bin=$here/../konrul            # the release archive: packaging/ next to the binary
 else
-    bin=$here/../../build/konrul   # the source tree: app/packaging/linux and app/build
+    bin=$here/../../target/release/konrul   # the source tree: packaging/linux and cargo's target folder
 fi
 dir=$(dirname "$bin")
 [ -d "$dir" ] && [ -x "$bin" ] || { echo "Konrul binary not found: $bin (pass its path: install.sh /path/to/konrul)" >&2; exit 1; }

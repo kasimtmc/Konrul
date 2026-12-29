@@ -1,4 +1,4 @@
-// Generated from app/src/i18n.cpp (Turkish → English). Keep in step until the C++ app is gone.
+// Turkish → English (first made from the C++ app's i18n.cpp).
 
 pub static TABLE: &[(&str, &str)] = &[
     ("Cihazlar", "Devices"),

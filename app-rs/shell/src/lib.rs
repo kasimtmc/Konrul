@@ -2,7 +2,7 @@
 //! IExplorerCommand handlers; the classic menu keeps the registry's verbs). The C++ app's shell_menu_windows.cpp.
 //!   "Konrul ile gönder": on files and folders, runs `konrul.exe --send <paths…>`.
 //!   "Konrul'dan yapıştır": on a folder or a folder's empty space, runs `konrul.exe --paste-here <folder>`.
-//! Explorer loads it through the sparse package's COM server (app/packaging/windows/shell).
+//! Explorer loads it through the sparse package's COM server (packaging/windows/shell).
 
 /// A command line's argument, quoted as CommandLineToArgvW reads it back.
 pub fn quoted(arg: &[u16]) -> Vec<u16> {

@@ -1,5 +1,5 @@
 # Konrul as a Flatpak (experimental; its id keeps AirLink's name), from the release tarball (scripts/release/package-linux.sh):
-#   flatpak-builder --user --install --force-clean build-flatpak app/packaging/linux/flatpak/com.plyg.AirLink.yml
+#   flatpak-builder --user --install --force-clean build-flatpak packaging/linux/flatpak/com.plyg.AirLink.yml
 # The tarball is expected at dist/konrul-linux.tar.gz (the release workflow copies it there).
 #
 # The sandbox limits some features: call audio over Bluetooth (bluetoothctl, pactl and BlueZ's
@@ -58,7 +58,7 @@ modules:
       - install -Dm644 com.plyg.AirLink.metainfo.xml /app/share/metainfo/com.plyg.AirLink.metainfo.xml
     sources:
       - type: archive
-        path: ../../../../dist/konrul-linux.tar.gz
+        path: ../../../dist/konrul-linux.tar.gz
       - type: file
         path: com.plyg.AirLink.desktop
       - type: file

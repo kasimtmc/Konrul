@@ -76,7 +76,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           dbus-run-session flatpak-builder --user --disable-rofiles-fuse --install-deps-from=flathub --force-clean \
             --state-dir="$HOME/fp/state" --repo="$HOME/fp/repo" "$HOME/fp/build" \
-            app/packaging/linux/flatpak/com.plyg.AirLink.yml
+            packaging/linux/flatpak/com.plyg.AirLink.yml
           flatpak build-bundle "$HOME/fp/repo" "Konrul-${{ steps.version.outputs.version }}-x86_64.flatpak" com.plyg.AirLink
       - uses: actions/upload-artifact@v7
         with: { name: flatpak, path: '*.flatpak', retention-days: 7 }
@@ -140,8 +140,8 @@ jobs:
                  Select-Object -First 1
           if (-not $bin) { throw "No Windows SDK with makeappx.exe under $kits" }
           New-Item -ItemType Directory -Force package, dist | Out-Null
-          Copy-Item app/packaging/windows/shell/AppxManifest.xml package/
-          Copy-Item -Recurse app/packaging/windows/appx/Assets package/Assets
+          Copy-Item packaging/windows/shell/AppxManifest.xml package/
+          Copy-Item -Recurse packaging/windows/appx/Assets package/Assets
           # (/nv: the package's executable and DLL are external content, in the install folder)
           & (Join-Path $bin 'makeappx.exe') pack /d package /p dist/konrul-shell.msix /nv /o
           if ($LASTEXITCODE -ne 0) { throw "makeappx failed: $LASTEXITCODE" }

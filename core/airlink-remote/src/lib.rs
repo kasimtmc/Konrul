@@ -1,8 +1,8 @@
 //! A paired phone as this computer's touchpad, presenter or gamepad: its `remote.*` and `gamepad.*` messages played on
 //! airlink-vinput's virtual devices (one set a phone), and the gamepad's rumble back to it (`gamepad.rumble`). The
 //! app decides which phones may (`allow`); their input is then played as it arrives ([`play_now`]), not when the
-//! app's event loop next comes round, and anything else goes to the app as before. Used by the C++ app's bridge
-//! (airlink-capi's airlink_remote_*) and by app-rs.
+//! app's event loop next comes round, and anything else goes to the app as before. Used
+//! by app-rs.
 
 pub mod game;
 

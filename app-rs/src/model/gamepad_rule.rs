@@ -8,7 +8,7 @@ use crate::core_link::{self, OpResult};
 use crate::i18n::tr;
 use kompoz::prelude::*;
 
-// The rule (app/packaging/linux/udev/70-airlink-gamepad.rules says the same, with more words): /dev/uhid and the
+// The rule (packaging/linux/udev/70-airlink-gamepad.rules says the same, with more words): /dev/uhid and the
 // controller's hidraw for the user, its touchpad's resolution. Its lines as the C++ app wrote them, so a rule it set
 // up counts as current.
 #[cfg(target_os = "linux")]

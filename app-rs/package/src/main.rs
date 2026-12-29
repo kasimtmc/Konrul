@@ -1,4 +1,4 @@
-//! Konrul's release packaging (was app/packaging/windows/package.py and windows-installer.sh's Python):
+//! Konrul's release packaging (was packaging/windows/package.py and windows-installer.sh's Python):
 //!   konrul-package windows-zip [BUILD] [OUT]   the portable zip from build-windows.sh's folder (default
 //!                                               target/windows-dist, BUILD/Konrul-Windows.zip)
 //!   konrul-package zip-add ZIP NAME FILE        FILE into ZIP as NAME, unless it has NAME already
@@ -65,7 +65,7 @@ fn windows_zip(build: Option<PathBuf>, out: Option<PathBuf>) -> Result<()> {
     }
     // (a release names it with its version: dist/Konrul-0.6.0-windows-x64.zip)
     let out = out.unwrap_or_else(|| build.join("Konrul-Windows.zip"));
-    let windows = root.join("app/packaging/windows");
+    let windows = root.join("packaging/windows");
     let mut files: Vec<(String, PathBuf)> = vec![
         ("Konrul/konrul.exe".into(), build.join("konrul.exe")),
         // AirLink's updater (before 0.5.6) starts airlink.exe after unpacking: a launcher of konrul.exe.
@@ -207,9 +207,9 @@ fn licenses(dir: &Path) -> Result<()> {
     let root = root();
     let out = dir.join("licenses");
     std::fs::create_dir_all(out.join("KompozR")).map_err(|e| format!("{}: {e}", out.display()))?;
-    copy(&root.join("app/packaging/licenses/OpenH264.txt"), &out.join("OpenH264.txt"))?;
+    copy(&root.join("packaging/licenses/OpenH264.txt"), &out.join("OpenH264.txt"))?;
     // (the icons: coolicons' bulk-round, app-rs/src/icons.kr)
-    copy(&root.join("app/packaging/licenses/coolicons.txt"), &out.join("coolicons.txt"))?;
+    copy(&root.join("packaging/licenses/coolicons.txt"), &out.join("coolicons.txt"))?;
     // (cargo metadata: offline where the crates are here, else fetching them)
     let metadata = |offline: bool| {
         let mut cargo = std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));

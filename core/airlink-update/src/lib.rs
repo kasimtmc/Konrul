@@ -1,6 +1,6 @@
 //! Konrul's updates: the latest release on GitHub (kasimtmc/Konrul), and its files downloaded with their SHA-256
 //! checked against the release's SHA256SUMS. What to do with a file (replace the AppImage, run the installer, open
-//! the APK...) is the app's. Used by the C++ app's bridge (airlink-capi's airlink_update_*) and by app-rs.
+//! the APK...) is the app's. Used by app-rs.
 
 use std::path::{Path, PathBuf};
 use std::sync::Once;

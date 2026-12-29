@@ -6,7 +6,7 @@ import java.util.Locale
 
 /**
  * AirLink's own Android texts (notifications, toasts, dialogs) in the UI's language, as the app's
- * tr()/trf() (app/src/i18n.cpp): written in Turkish, English from the table below. The language
+ * tr()/trf() (app-rs/src/i18n.rs): written in Turkish, English from the table below. The language
  * is the setting the app keeps in filesDir/language ("system", "tr" or "en").
  */
 object Texts {
