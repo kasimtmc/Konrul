@@ -60,6 +60,8 @@ pub static TABLE: &[(&str, &str)] = &[
     ("{} değiştirilemedi ({})", "Couldn't replace {} ({})"),
     (".deb bulunamadı", ".deb not found"),
     ("pkexec yok: .deb'i elle kurun", "no pkexec: install the .deb by hand"),
+    ("pkexec yok: paketi elle kurun", "no pkexec: install the package by hand"),
+    ("paket bulunamadı", "package not found"),
     ("yetki verilmedi", "permission wasn't given"),
     ("paket kurulamadı (çıkış kodu {})", "the package didn't install (exit code {})"),
     ("arşiv bulunamadı", "archive not found"),

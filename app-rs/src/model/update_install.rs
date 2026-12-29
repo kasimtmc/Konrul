@@ -1,5 +1,5 @@
 //! A downloaded release put in place of this copy (the C++ app's platform applyUpdate): the AppImage replaced, the
-//! .deb installed through pkexec, the tar.gz's folder refreshed, a Flatpak's bundle handed to the software center, the
+//! .deb or Arch's package installed through pkexec, the tar.gz's folder refreshed, a Flatpak's bundle handed to the software center, the
 //! Windows installer run silently or the zip unpacked over its folder. Then (where it restarts) the new one starts as
 //! this one ends. On a thread of its own: pkexec waits for a password.
 
@@ -11,6 +11,7 @@ pub(super) fn files_for(kind: &str) -> &'static [&'static str] {
     match kind {
         "appimage" => &["-x86_64.AppImage", ".plasmoid"],
         "deb" => &["_amd64.deb"],
+        "pacman" => &["-x86_64.pkg.tar.zst"],
         "tar" => &["-linux-x86_64.tar.gz"],
         "flatpak" => &[".flatpak"],
         "windows-installer" => &["-windows-x64-setup.exe"],
@@ -95,6 +96,20 @@ pub(super) fn apply(kind: &str, files: &[PathBuf]) -> Option<String> {
                 run(&["pkexec", "dpkg", "-i", &deb])
             };
             match code {
+                0 => {
+                    restart_as("/usr/bin/konrul");
+                    None
+                }
+                126 | 127 => Some(tr("yetki verilmedi")),
+                code => Some(trs("paket kurulamadı (çıkış kodu {})", &[&code.to_string()])),
+            }
+        }
+        "pacman" => {
+            let Some(package) = ending(files, ".pkg.tar.zst") else { return Some(tr("paket bulunamadı")) };
+            if !has_program("pkexec") {
+                return Some(tr("pkexec yok: paketi elle kurun"));
+            }
+            match run(&["pkexec", "pacman", "-U", "--noconfirm", &package.to_string_lossy()]) {
                 0 => {
                     restart_as("/usr/bin/konrul");
                     None

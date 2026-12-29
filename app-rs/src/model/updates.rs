@@ -43,7 +43,8 @@ thread_local! {
     };
 }
 
-/// How this copy was installed, so how it would update: "appimage", "deb", "tar", "flatpak", "windows-installer",
+/// How this copy was installed, so how it would update: "appimage", "deb", "pacman" (Arch's package), "tar", "flatpak",
+/// "windows-installer",
 /// "windows-zip"; "" for a build from the source tree (its release page only).
 pub fn update_kind() -> String {
     // A phone: the release's APK through Android's package installer (Updater.kt); Google Play's copy (the play
@@ -69,7 +70,11 @@ pub fn update_kind() -> String {
     }
     let bin = std::env::current_exe().unwrap_or_default();
     if bin.starts_with("/opt/konrul/") || bin.starts_with("/opt/airlink/") {
-        return "deb".into();
+        // (the same files from Arch's package, which pacman keeps a record of)
+        let pacman = std::fs::read_dir("/var/lib/pacman/local")
+            .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("konrul-")))
+            .unwrap_or(false);
+        return if pacman { "pacman".into() } else { "deb".into() };
     }
     let dir = bin.parent().map(|d| d.to_path_buf()).unwrap_or_default();
     if dir.join("packaging").join("install.sh").exists() {

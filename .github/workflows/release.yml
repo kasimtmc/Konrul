@@ -1,5 +1,5 @@
 # Release builds of KompozR's Konrul (app-rs; KompozR comes through Cargo, at the tag app-rs/Cargo.toml
-# names): Linux (tar.gz, .deb, AppImage, Flatpak), Windows (installer, portable zip) and Android (APK). A version tag (v0.2.0, matching VERSION) publishes the release with them: the latest
+# names): Linux (tar.gz, .deb, Arch's .pkg.tar.zst, AppImage, Flatpak), Windows (installer, portable zip) and Android (APK). A version tag (v0.2.0, matching VERSION) publishes the release with them: the latest
 # release, or a pre-release when the version has a suffix (0.7.0-beta.1). Run it from the Actions tab to only build the files.
 #
 # Android signing secrets (without them the APK is unsigned): ANDROID_KEYSTORE_BASE64 (the .jks,
@@ -80,6 +80,24 @@ jobs:
           flatpak build-bundle "$HOME/fp/repo" "Konrul-${{ steps.version.outputs.version }}-x86_64.flatpak" com.plyg.AirLink
       - uses: actions/upload-artifact@v7
         with: { name: flatpak, path: '*.flatpak', retention-days: 7 }
+
+  arch:
+    needs: linux
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: linux, path: dist }
+      # (Arch's package, for pacman -U, made from the .deb with the same files; makepkg won't run as root)
+      - name: Package
+        run: |
+          pacman -Syu --noconfirm --needed base-devel
+          useradd -m builder
+          chown -R builder .
+          su builder -c scripts/release/package-arch.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: arch, path: 'dist/*.pkg.tar.zst', retention-days: 7 }
 
   windows:
     # Cross-compiled with MinGW-w64 (Rust's x86_64-pc-windows-gnu): Arch's is current.
@@ -213,7 +231,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, flatpak, windows, windows-shell, windows-installer, android]
+    needs: [linux, flatpak, arch, windows, windows-shell, windows-installer, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
