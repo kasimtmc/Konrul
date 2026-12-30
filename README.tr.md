@@ -19,8 +19,13 @@
 </p>
 <p align="center"><a href="README.md">English</a> · <b>Türkçe</b></p>
 <p align="center">
-  <sub>Bir de <b>Gallery</b> var: fotoğraf ve video galerisi. Neredeyse her videoyu oynatır, fotoğraf ve videoları düzenler; cihazda çalışan yapay zekâ araçları (arka plan ve nesne silme, iyileştirme, fotoğrafın içeriğine göre arama), güzelleştirme, katmanlar, filigranlar ve kolajlar sunar. Konrul ile birlikte çalışır. Önce Android; Linux ve Windows arkasından gelecek.</sub><br>
-  <a href="https://github.com/kasimtmc/Gallery/blob/main/README.tr.md"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FGallery-181717?logo=github" alt="Gallery GitHub'da"></a>
+  <b>Bunlar da benden</b><br><br>
+  <sub><b>Sergi</b>: fotoğraf ve video galerisi. Neredeyse her videoyu oynatır, fotoğraf ve videoları düzenler; cihazda çalışan yapay zekâ araçları (arka plan ve nesne silme, iyileştirme, fotoğrafın içeriğine göre arama), güzelleştirme, katmanlar, filigranlar ve kolajlar sunar. Konrul ile birlikte çalışır. Android ve Linux.</sub><br>
+  <a href="https://github.com/kasimtmc/Sergi/blob/main/README.tr.md"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FSergi-181717?logo=github" alt="Sergi GitHub'da"></a><br><br>
+  <sub><b>Tını</b>: müzik çalar. FLAC, MP3, Opus, Vorbis, WAV ve AAC çalar; şarkının örnekleme hızını ve bit derinliğini gösterir, M3U çalma listeleri tutar ve etiketleri düzenler. Konrul ile diğer cihazlarınızın müziğini indirmeden çalar, başka bir cihazın Tını'sında da çalar. Android ve Linux.</sub><br>
+  <a href="https://github.com/kasimtmc/Tini/blob/main/README.tr.md"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FTini-181717?logo=github" alt="Tını GitHub'da"></a><br><br>
+  <sub><b>Raf</b>: dosya yöneticisi. Klasörler yerler panelinin yanında sekmelerde açılır, dik tutulan telefonda sıkıştırılmış hâliyle; Konrul ile diğer cihazlarınızın dosyaları da orada görünür. Sırada çift panel ve arşivler var. Android ve Linux.</sub><br>
+  <a href="https://github.com/kasimtmc/Raf/blob/main/README.tr.md"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FRaf-181717?logo=github" alt="Raf GitHub'da"></a>
 </p>
 
 <table align="center"><tr><td align="center"><img src="Konrul_assets/framed/devices.png" width="440" alt="Konrul'un Cihazlar sekmesi"></td><td align="center"><a href="Konrul_assets/video/panel-send.mp4"><img src="Konrul_assets/video/panel-send.webp" width="440" alt="Tepsi panelinden dosya gönderimi, ilerlemesi cihazın altında"></a><br><sub>Tepsi panelinden gönderme (<a href="Konrul_assets/video/panel-send.mp4">video</a>)</sub></td></tr></table>

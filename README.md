@@ -19,8 +19,13 @@
 </p>
 <p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
 <p align="center">
-  <sub>Also from me: <b>Sergi</b>, a photo and video gallery. It plays almost any video, edits photos and videos, and has on-device AI tools (background and object removal, enhance, search by what is in a photo), beautify, layers, watermarks and collages. Works together with Konrul. Android first; Linux and Windows to follow.</sub><br>
-  <a href="https://github.com/kasimtmc/Sergi"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FSergi-181717?logo=github" alt="Sergi on GitHub"></a>
+  <b>Also from me</b><br><br>
+  <sub><b>Sergi</b>, a photo and video gallery. It plays almost any video, edits photos and videos, and has on-device AI tools (background and object removal, enhance, search by what is in a photo), beautify, layers, watermarks and collages. Works together with Konrul. Android and Linux.</sub><br>
+  <a href="https://github.com/kasimtmc/Sergi"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FSergi-181717?logo=github" alt="Sergi on GitHub"></a><br><br>
+  <sub><b>Tını</b>, a music player. It plays FLAC, MP3, Opus, Vorbis, WAV and AAC, shows a song's sample rate and bits, keeps M3U playlists and edits tags. With Konrul it plays your other devices' music without downloading it, and plays on another device's Tını. Android and Linux.</sub><br>
+  <a href="https://github.com/kasimtmc/Tini"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FTini-181717?logo=github" alt="Tını on GitHub"></a><br><br>
+  <sub><b>Raf</b>, a file manager. Folders open in tabs beside the places, made compact on a phone held upright, and with Konrul your other devices' files show there too. Two panes and archives are next. Android and Linux.</sub><br>
+  <a href="https://github.com/kasimtmc/Raf"><img src="https://img.shields.io/badge/GitHub-kasimtmc%2FRaf-181717?logo=github" alt="Raf on GitHub"></a>
 </p>
 
 <table align="center"><tr><td align="center"><img src="Konrul_assets/framed/devices.png" width="440" alt="Konrul's Devices tab"></td><td align="center"><a href="Konrul_assets/video/panel-send.mp4"><img src="Konrul_assets/video/panel-send.webp" width="440" alt="Files sent from the tray panel, with the progress under the device"></a><br><sub>Sending from the tray panel (<a href="Konrul_assets/video/panel-send.mp4">video</a>)</sub></td></tr></table>
