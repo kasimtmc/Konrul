@@ -88,6 +88,8 @@ img.zoomable:focus-visible { outline: 3px solid var(--accent); outline-offset: 3
   .viewer-prev, .viewer-next { top: auto; bottom: 8px; transform: none; }
 }
 .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.card.dl { display: flex; flex-direction: column; margin: 0; }
+.card.dl .button { margin-top: auto; align-self: flex-start; }
 .card.dl h3 { margin: 0; }
 .card.dl p { margin: 6px 0 12px; font-size: 0.95rem; }
 @media (max-width: 800px) {

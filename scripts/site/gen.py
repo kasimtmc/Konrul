@@ -111,6 +111,10 @@ TEXT = {
   dl_h="Download", dl_p="Free. Every build is on the GitHub releases page.",
   dl=[("Linux", "AppImage, .deb, Flatpak, tar.gz, and a KDE Plasma panel widget."), ("Windows", "Per-user installer or a portable zip; Windows 10 1709 and later."), ("Android", "APK for Android 7.0 and later, 64-bit ARM.")],
   dl_btn="Get it",
+  more_h="Also from me", more_btn="On GitHub",
+  more=[("Sergi", "A photo and video gallery. It plays almost any video, edits photos and videos, and has on-device AI tools (background and object removal, enhance, search by what is in a photo), beautify, layers, watermarks and collages. Works together with Konrul. Android and Linux.", "https://github.com/kasimtmc/Sergi"),
+    ("Tını", "A music player. It plays FLAC, MP3, Opus, Vorbis, WAV and AAC, shows a song's sample rate and bits, keeps M3U playlists and edits tags. With Konrul it plays your other devices' music without downloading it, and plays on another device's Tını. Android and Linux.", "https://github.com/kasimtmc/Tini"),
+    ("Raf", "A file manager. Folders open in tabs beside the places, made compact on a phone held upright, and with Konrul your other devices' files show there too. Two panes and archives are next. Android and Linux.", "https://github.com/kasimtmc/Raf")],
   priv_h="Private by design", priv_p="There is no Konrul account and no Konrul server. Devices talk to each other directly, over QUIC with mutual TLS, after you compare a code on both screens once. When you connect a cloud drive, you sign in to its provider in your browser, and Konrul talks to the provider directly from your computer. See the <a href=\"privacy.html\">privacy policy</a> for exactly what is used and where it is kept.",
   nav=[("https://github.com/kasimtmc/Konrul","GitHub")], legal=[("privacy.html","Privacy"),("terms.html","Terms of use")],
   langs='<span class="lang"><a href="tr/" hreflang="tr" lang="tr">TR</a><span aria-current="true">EN</span></span>',
@@ -128,6 +132,10 @@ TEXT = {
   dl_h="İndirme", dl_p="Ücretsiz. Bütün derlemeler GitHub'daki sürümler sayfasında.",
   dl=[("Linux", "AppImage, .deb, Flatpak, tar.gz ve KDE Plasma panel bileşeni."), ("Windows", "Kullanıcıya özel kurulum ya da taşınabilir zip; Windows 10 1709 ve sonrası."), ("Android", "Android 7.0 ve sonrası için APK, 64 bit ARM.")],
   dl_btn="İndir",
+  more_h="Bunlar da benden", more_btn="GitHub'da",
+  more=[("Sergi", "Fotoğraf ve video galerisi. Neredeyse her videoyu oynatır, fotoğraf ve videoları düzenler; cihazda çalışan yapay zekâ araçları (arka plan ve nesne silme, iyileştirme, fotoğrafın içeriğine göre arama), güzelleştirme, katmanlar, filigranlar ve kolajlar sunar. Konrul ile birlikte çalışır. Android ve Linux.", "https://github.com/kasimtmc/Sergi/blob/main/README.tr.md"),
+    ("Tını", "Müzik çalar. FLAC, MP3, Opus, Vorbis, WAV ve AAC çalar; şarkının örnekleme hızını ve bit derinliğini gösterir, M3U çalma listeleri tutar ve etiketleri düzenler. Konrul ile diğer cihazlarınızın müziğini indirmeden çalar, başka bir cihazın Tını'sında da çalar. Android ve Linux.", "https://github.com/kasimtmc/Tini/blob/main/README.tr.md"),
+    ("Raf", "Dosya yöneticisi. Klasörler yerler panelinin yanında sekmelerde açılır, dik tutulan telefonda sıkıştırılmış hâliyle; Konrul ile diğer cihazlarınızın dosyaları da orada görünür. Sırada çift panel ve arşivler var. Android ve Linux.", "https://github.com/kasimtmc/Raf/blob/main/README.tr.md")],
   priv_h="Gizlilik baştan", priv_p="Konrul hesabı da Konrul sunucusu da yok. Cihazlar, iki ekrandaki kodu bir kez karşılaştırdıktan sonra birbiriyle QUIC ve karşılıklı TLS üzerinden doğrudan konuşur. Bir bulut sürücüsü bağladığınızda sağlayıcısına tarayıcınızda giriş yaparsınız ve Konrul sağlayıcıyla bilgisayarınızdan doğrudan konuşur. Neyin kullanıldığı ve nerede tutulduğu için <a href=\"privacy.html\">gizlilik politikasına</a> bakın.",
   nav=[("https://github.com/kasimtmc/Konrul","GitHub")], legal=[("privacy.html","Gizlilik"),("terms.html","Kullanım koşulları")],
   langs='<span class="lang"><span aria-current="true">TR</span><a href="../" hreflang="en" lang="en">EN</a></span>',
@@ -157,6 +165,7 @@ def page(l):
     nav = "".join(f'<a href="{h}">{E(n)}</a>' for h, n in t["nav"])
     legal = "".join(f'<a href="{h}">{E(n)}</a>' for h, n in t["legal"])
     dl = "".join(f'<div class="card dl"><h3>{E(n)}</h3><p class="muted">{E(d)}</p><a class="button small" href="https://github.com/kasimtmc/Konrul/releases/latest">{E(t["dl_btn"])}</a></div>' for n, d in t["dl"])
+    more = "".join(f'<div class="card dl"><h3>{E(n)}</h3><p class="muted">{E(d)}</p><a class="button small ghost" href="{h}">{E(t["more_btn"])}</a></div>' for n, d, h in t["more"])
     verify = '<meta name="google-site-verification" content="EHUhyK-PRJKl9oYu0aVgtu7p2Ldi9YAgEZjDlaywebY">\n' if t["verify"] else ""
     return f'''<!doctype html>
 <html lang="{t["lang"]}">
@@ -212,6 +221,11 @@ def page(l):
   <section>
     <h2>{E(t["priv_h"])}</h2>
     <p>{t["priv_p"]}</p>
+  </section>
+
+  <section class="more">
+    <h2>{E(t["more_h"])}</h2>
+    <div class="dl-grid">{more}</div>
   </section>
 </main>
 <footer><div class="legal"><span>© 2026 <a href="https://plyground.org/">plyGround</a></span>{legal}</div><p>{t["footer"]}</p></footer>
